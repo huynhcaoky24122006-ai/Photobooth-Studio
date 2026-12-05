@@ -94,4 +94,64 @@ public class PhotoMapperTest {
         assertNotNull(result);
         assertTrue(result.isEmpty());
     }
+
+    // ==================== storagePath ====================
+
+    @Test
+    public void toEntity_preservesStoragePath() {
+        Photo model = new Photo("p1", "url", 1000L, "u1", true, "users/u1/photos/p1.jpg");
+
+        PhotoEntity entity = PhotoMapper.toEntity(model);
+
+        assertNotNull(entity);
+        assertEquals("users/u1/photos/p1.jpg", entity.getStoragePath());
+    }
+
+    @Test
+    public void toModel_preservesStoragePath() {
+        PhotoEntity entity = new PhotoEntity("p1", "url", 1000L, "u1", true, "users/u1/photos/p1.jpg");
+
+        Photo model = PhotoMapper.toModel(entity);
+
+        assertNotNull(model);
+        assertEquals("users/u1/photos/p1.jpg", model.getStoragePath());
+    }
+
+    @Test
+    public void legacyConstructors_defaultStoragePathToNull_andMapperKeepsNull() {
+        // Ảnh cũ (trước migration 2 -> 3) chưa có storagePath.
+        Photo legacyModel = new Photo("p1", "url", 1000L, "u1", false);
+        PhotoEntity legacyEntity = new PhotoEntity("p2", "url", 2000L, "u2", false);
+
+        assertNull(legacyModel.getStoragePath());
+        assertNull(legacyEntity.getStoragePath());
+        assertNull(PhotoMapper.toEntity(legacyModel).getStoragePath());
+        assertNull(PhotoMapper.toModel(legacyEntity).getStoragePath());
+    }
+
+    @Test
+    public void storagePath_roundTripPreservesValue() {
+        Photo original = new Photo("p1", "url", 1000L, "u1", true, "users/u1/photos/p1.jpg");
+
+        Photo roundTrip = PhotoMapper.toModel(PhotoMapper.toEntity(original));
+
+        assertNotNull(roundTrip);
+        assertEquals(original.getStoragePath(), roundTrip.getStoragePath());
+        assertEquals(original.getId(), roundTrip.getId());
+        assertEquals(original.getOwnerId(), roundTrip.getOwnerId());
+        assertEquals(original.isPrivate(), roundTrip.isPrivate());
+    }
+
+    @Test
+    public void toModelList_preservesStoragePathPerItem() {
+        List<PhotoEntity> entities = Arrays.asList(
+                new PhotoEntity("p1", "url1", 1000L, "u1", false, "users/u1/photos/p1.jpg"),
+                new PhotoEntity("p2", "url2", 2000L, "u1", false)
+        );
+
+        List<Photo> models = PhotoMapper.toModelList(entities);
+
+        assertEquals("users/u1/photos/p1.jpg", models.get(0).getStoragePath());
+        assertNull(models.get(1).getStoragePath());
+    }
 }

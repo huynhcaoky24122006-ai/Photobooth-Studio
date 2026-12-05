@@ -51,4 +51,7 @@
     <string name="hint_new_password">Mật khẩu mới</string>
     <string name="hint_confirm_new_password">Nhập lại mật khẩu mới</string>
     <string name="reset_password_button">THAY ĐỔI MẬT KHẨU</string>
+
+    <!-- Gallery -->
+    <string name="gallery_title">Kho Ảnh</string>
 </resources>

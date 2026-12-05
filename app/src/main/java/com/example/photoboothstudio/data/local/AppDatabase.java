@@ -32,7 +32,7 @@ import com.example.photoboothstudio.data.local.entities.UserEntity;
                 FrameEntity.class,
                 StickerEntity.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false
 )
 @TypeConverters({StringListConverter.class})
@@ -45,6 +45,14 @@ public abstract class AppDatabase extends RoomDatabase {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase database) {
             database.execSQL("ALTER TABLE users ADD COLUMN isLocked INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    // Thêm đường dẫn file Storage cho ảnh; cột cho phép NULL (ảnh cũ chưa có).
+    public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE photos ADD COLUMN storagePath TEXT");
         }
     };
 
@@ -64,7 +72,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     DATABASE_NAME
                             )
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                             .fallbackToDestructiveMigration()
                             .build();
                 }
