@@ -54,4 +54,11 @@
 
     <!-- Gallery -->
     <string name="gallery_title">Kho Ảnh</string>
+
+    <!-- Photo Detail -->
+    <string name="photo_detail_title">Chi tiết ảnh</string>
+    <string name="cd_photo_detail">Ảnh trong Kho Ảnh</string>
+    <string name="photo_private_label">Riêng tư (chỉ mình tôi xem được)</string>
+    <string name="photo_download">Tải về máy</string>
+    <string name="photo_delete">Xóa ảnh</string>
 </resources>

@@ -60,6 +60,9 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".features.member.PhotoDetailActivity"
+            android:exported="false" />
+        <activity
             android:name=".features.camera.CameraActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
