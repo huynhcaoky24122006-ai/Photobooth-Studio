@@ -3,6 +3,7 @@ package com.example.photoboothstudio.features.export;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.Toast;
@@ -32,12 +33,15 @@ import com.example.photoboothstudio.utils.PermissionHelper;
 import com.google.android.material.button.MaterialButton;
 
 /**
- * ResultActivity - hiển thị ảnh hoàn chỉnh, mã QR và cho phép lưu ảnh về máy.
+ * ResultActivity - hiển thị ảnh hoàn chỉnh, mã QR, cho phép in và lưu ảnh về máy.
  * Với Member: bấm "Lưu ảnh" còn tải ảnh lên Kho Ảnh (Firebase) qua PhotoRepository.
  */
 public class ResultActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
+
+    private static final String TAG = "ResultActivity";
+    private static final String PRINT_JOB_NAME = "Photobooth Studio";
 
     private ImageView ivResult;
     private ImageView ivQrCode;
@@ -102,16 +106,42 @@ public class ResultActivity extends AppCompatActivity {
     private void setupButtons() {
         ImageButton btnBack = findViewById(R.id.btnBack);
         MaterialButton btnSave = findViewById(R.id.btnSave);
+        MaterialButton btnPrint = findViewById(R.id.btnPrint);
         MaterialButton btnNewShot = findViewById(R.id.btnNewShot);
 
         btnBack.setOnClickListener(v -> navigateHome());
         btnSave.setOnClickListener(v -> onSaveClicked());
+        btnPrint.setOnClickListener(v -> printImage());
         btnNewShot.setOnClickListener(v -> {
             Intent intent = new Intent(this, CameraActivity.class);
             startActivity(intent);
             finish();
         });
     }
+
+    // ================= In ảnh =================
+
+    /**
+     * In ảnh kết quả bằng dịch vụ in của hệ thống (máy in mạng, Save as PDF...).
+     * Dùng tên đầy đủ androidx.print.PrintHelper vì cùng tên với lớp trong project.
+     */
+    private void printImage() {
+        if (resultBitmap == null || resultBitmap.isRecycled()) {
+            Toast.makeText(this, "Không có ảnh để in.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            androidx.print.PrintHelper printer = new androidx.print.PrintHelper(this);
+            printer.setScaleMode(androidx.print.PrintHelper.SCALE_MODE_FIT);
+            printer.printBitmap(PRINT_JOB_NAME, resultBitmap);
+        } catch (Exception e) {
+            Log.w(TAG, "Không mở được dịch vụ in", e);
+            CustomAlertDialog.showError(this, "Không thể in",
+                    "Thiết bị không mở được dịch vụ in. Bạn có thể lưu ảnh rồi in từ ứng dụng khác.");
+        }
+    }
+
+    // ================= Lưu ảnh =================
 
     private void onSaveClicked() {
         if (saving) {
