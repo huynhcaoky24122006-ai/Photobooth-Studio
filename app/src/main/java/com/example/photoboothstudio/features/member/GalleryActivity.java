@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.member;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
@@ -133,8 +134,9 @@ public class GalleryActivity extends AppCompatActivity {
     }
 
     private void onPhotoClicked(@NonNull Photo photo) {
-        // Màn xem chi tiết, tải và xóa ảnh sẽ nối vào đây ở bước 1.5.
-        Toast.makeText(this, "Màn xem ảnh sẽ có ở bước tiếp theo.", Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(this, PhotoDetailActivity.class);
+        intent.putExtra(PhotoDetailActivity.EXTRA_PHOTO, photo);
+        startActivity(intent);
     }
 
     private boolean isUnavailable() {
