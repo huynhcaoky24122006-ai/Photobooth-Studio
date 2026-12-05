@@ -251,6 +251,42 @@ public class PhotoRepository {
         });
     }
 
+    // ==================== ĐỔI QUYỀN RIÊNG TƯ ====================
+
+    /**
+     * Đổi trạng thái riêng tư của ảnh: cập nhật Firestore rồi cache Room.
+     * Trả về bản Photo mới (không sửa trực tiếp đối tượng truyền vào).
+     */
+    public void setPhotoPrivate(@NonNull Photo photo, boolean isPrivate,
+                                @NonNull RepoCallback<Photo> callback) {
+        String uid = authHelper.getCurrentUid();
+        if (uid == null) {
+            callback.onError(MSG_NOT_SIGNED_IN);
+            return;
+        }
+        if (photo.getId() == null || !uid.equals(photo.getOwnerId())) {
+            callback.onError(MSG_NOT_OWNER);
+            return;
+        }
+
+        firestoreHelper.setPhotoPrivate(photo.getId(), isPrivate,
+                new FirestoreHelper.FirestoreCallback<Void>() {
+                    @Override
+                    public void onSuccess(Void result) {
+                        Photo updated = new Photo(photo.getId(), photo.getPhotoUrl(),
+                                photo.getCreatedAt(), photo.getOwnerId(), isPrivate,
+                                photo.getStoragePath());
+                        cacheLocally(updated);
+                        callback.onSuccess(updated);
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        callback.onError(message);
+                    }
+                });
+    }
+
     /** Dùng storagePath đã lưu; với ảnh cũ chưa có thì dựng lại theo quy ước photos/{uid}/{id}.jpg. */
     @NonNull
     private static String resolveStoragePath(@NonNull Photo photo) {
