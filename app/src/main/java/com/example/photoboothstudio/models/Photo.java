@@ -12,7 +12,7 @@ public class Photo implements Serializable {
     private long createdAt;     // Timestamp thời điểm tạo/chụp ảnh (milliseconds)
     private String ownerId;     // ID người dùng sở hữu (Uid từ Firebase Auth hoặc "GUEST")
     private boolean isPrivate;  // Trạng thái riêng tư (true: chỉ chủ sở hữu xem được, false: công khai)
-    private String storagePath; // Đường dẫn file trong Firebase Storage (vd: "users/uid/photos/id.jpg"); null với ảnh cũ
+    private String storagePath; // Đường dẫn file trong Firebase Storage (vd: "photos/uid/id.jpg"); null với ảnh cũ
 
     // Đừng xóa constructor rỗng
     public Photo() {

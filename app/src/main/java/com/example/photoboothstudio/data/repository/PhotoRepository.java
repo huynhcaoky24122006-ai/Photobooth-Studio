@@ -25,7 +25,7 @@ import java.util.concurrent.Executors;
 
 /**
  * PhotoRepository điều phối ảnh của Member giữa ba nơi:
- * - FirebaseStorageHelper: file ảnh (users/{uid}/photos/{photoId}.jpg).
+ * - FirebaseStorageHelper: file ảnh (photos/{uid}/{photoId}.jpg).
  * - FirestoreHelper: metadata ảnh (nguồn dữ liệu chuẩn).
  * - Room (PhotoDao): cache cục bộ để Gallery mở nhanh và dùng khi mất mạng.
  *
@@ -251,7 +251,7 @@ public class PhotoRepository {
         });
     }
 
-    /** Dùng storagePath đã lưu; với ảnh cũ chưa có thì dựng lại theo quy ước users/{uid}/photos/{id}.jpg. */
+    /** Dùng storagePath đã lưu; với ảnh cũ chưa có thì dựng lại theo quy ước photos/{uid}/{id}.jpg. */
     @NonNull
     private static String resolveStoragePath(@NonNull Photo photo) {
         String path = photo.getStoragePath();

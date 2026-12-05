@@ -22,10 +22,9 @@ import com.google.firebase.storage.StorageReference;
  * - Dùng Singleton giống FirestoreHelper: FirebaseStorageHelper.getInstance().
  *
  * Cấu trúc đường dẫn đề xuất:
- *   users/{uid}/photos/{photoId}.jpg
- *   guest-temp/{photoId}.jpg
- *   resources/frames/{frameId}.png
- *   resources/stickers/{stickerId}.png
+ *   photos/{uid}/{photoId}.jpg      (khớp Storage Rules: match /photos/{ownerId}/{fileName})
+ *   guest-temp/{photoId}.jpg        (chưa có rule; ghi bằng Cloud Function/Admin SDK)
+ *   frames/{fileName}, stickers/{fileName}  (do Admin upload)
  */
 public class FirebaseStorageHelper {
 
@@ -66,10 +65,10 @@ public class FirebaseStorageHelper {
 
     // ==================== ĐƯỜNG DẪN ====================
 
-    /** users/{uid}/photos/{photoId}.jpg */
+    /** photos/{uid}/{photoId}.jpg */
     @NonNull
     public static String memberPhotoPath(@NonNull String uid, @NonNull String photoId) {
-        return "users/" + uid + "/photos/" + photoId + ".jpg";
+        return "photos/" + uid + "/" + photoId + ".jpg";
     }
 
     /** guest-temp/{photoId}.jpg */
