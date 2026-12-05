@@ -2,6 +2,7 @@ package com.example.photoboothstudio.data.local.entities;
 
 import androidx.annotation.NonNull;
 import androidx.room.Entity;
+import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
 import java.util.Objects;
@@ -30,14 +31,26 @@ public class PhotoEntity {
     // Cờ dữ liệu riêng tư; quyền truy cập trên cloud cần được kiểm soát riêng.
     private boolean isPrivate;
 
+    // Đường dẫn file trên Firebase Storage, dùng để xóa file. Cột thêm ở Room version 3,
+    // nên cho phép null (ảnh cũ chưa có đường dẫn).
+    private String storagePath;
+
     // Room sử dụng constructor đầy đủ để khôi phục bản ghi từ database.
     public PhotoEntity(@NonNull String id, String photoUrl, long createdAt,
-                       String ownerId, boolean isPrivate) {
+                       String ownerId, boolean isPrivate, String storagePath) {
         this.id = Objects.requireNonNull(id, "Photo ID must not be null");
         this.photoUrl = photoUrl;
         this.createdAt = createdAt;
         this.ownerId = ownerId;
         this.isPrivate = isPrivate;
+        this.storagePath = storagePath;
+    }
+
+    // Giữ constructor cũ cho các nơi gọi hiện có; Room bỏ qua constructor này.
+    @Ignore
+    public PhotoEntity(@NonNull String id, String photoUrl, long createdAt,
+                       String ownerId, boolean isPrivate) {
+        this(id, photoUrl, createdAt, ownerId, isPrivate, null);
     }
 
     @NonNull
@@ -79,5 +92,13 @@ public class PhotoEntity {
 
     public void setPrivate(boolean isPrivate) {
         this.isPrivate = isPrivate;
+    }
+
+    public String getStoragePath() {
+        return storagePath;
+    }
+
+    public void setStoragePath(String storagePath) {
+        this.storagePath = storagePath;
     }
 }
