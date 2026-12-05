@@ -12,18 +12,26 @@ public class Photo implements Serializable {
     private long createdAt;     // Timestamp thời điểm tạo/chụp ảnh (milliseconds)
     private String ownerId;     // ID người dùng sở hữu (Uid từ Firebase Auth hoặc "GUEST")
     private boolean isPrivate;  // Trạng thái riêng tư (true: chỉ chủ sở hữu xem được, false: công khai)
+    private String storagePath; // Đường dẫn file trong Firebase Storage (vd: "users/uid/photos/id.jpg"); null với ảnh cũ
 
     // Đừng xóa constructor rỗng
     public Photo() {
     }
 
-    // Constructor đầy đủ tham số
+    // Constructor 5 tham số (giữ lại để code/test cũ vẫn dùng được, storagePath = null)
     public Photo(String id, String photoUrl, long createdAt, String ownerId, boolean isPrivate) {
+        this(id, photoUrl, createdAt, ownerId, isPrivate, null);
+    }
+
+    // Constructor đầy đủ tham số
+    public Photo(String id, String photoUrl, long createdAt, String ownerId, boolean isPrivate,
+                 String storagePath) {
         this.id = id;
         this.photoUrl = photoUrl;
         this.createdAt = createdAt;
         this.ownerId = ownerId;
         this.isPrivate = isPrivate;
+        this.storagePath = storagePath;
     }
 
     public String getId() {
@@ -64,5 +72,13 @@ public class Photo implements Serializable {
 
     public void setPrivate(boolean aPrivate) {
         isPrivate = aPrivate;
+    }
+
+    public String getStoragePath() {
+        return storagePath;
+    }
+
+    public void setStoragePath(String storagePath) {
+        this.storagePath = storagePath;
     }
 }
