@@ -38,6 +38,7 @@ import com.example.photoboothstudio.features.editor.EditorActivity;
 import com.example.photoboothstudio.models.LayoutConfig;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.PermissionHelper;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -50,12 +51,14 @@ import java.util.concurrent.Executors;
 
 /**
  * CameraActivity - màn hình chụp ảnh dùng chung cho Guest và Member.
- * Cho phép chọn bố cục, đếm ngược 3 giây và chụp đủ số ảnh theo bố cục.
+ * Cho phép chọn bố cục, chọn thời gian đếm ngược (3s hoặc 5s) và chụp đủ số ảnh theo bố cục.
  */
 public class CameraActivity extends AppCompatActivity {
 
-    private static final long COUNTDOWN_MILLIS = 3000L;
+    private static final int COUNTDOWN_SHORT_SECONDS = 3;
+    private static final int COUNTDOWN_LONG_SECONDS = 5;
     private static final long COUNTDOWN_INTERVAL = 1000L;
+    private static final long NEXT_SHOT_DELAY = 600L;
 
     private PreviewView previewView;
     private ImageButton btnBack;
@@ -63,6 +66,7 @@ public class CameraActivity extends AppCompatActivity {
     private TextView tvCountdown;
     private RecyclerView rvLayouts;
     private LinearLayout layoutPanel;
+    private ChipGroup chipGroupCountdown;
 
     private ProcessCameraProvider cameraProvider;
     private ImageCapture imageCapture;
@@ -72,6 +76,12 @@ public class CameraActivity extends AppCompatActivity {
     private final List<Bitmap> capturedShots = new ArrayList<>();
     private LayoutConfig selectedLayout;
     private boolean capturing;
+
+    // Thời gian đếm ngược đang chọn (giây); áp dụng cho mọi tấm trong một lượt chụp.
+    private int countdownSeconds = COUNTDOWN_SHORT_SECONDS;
+
+    // Giữ tham chiếu để hủy được khi rời màn hình giữa hai tấm ảnh.
+    private final Runnable nextShotRunnable = this::startCountdownForNextShot;
 
     private final ActivityResultLauncher<String[]> permissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
@@ -97,12 +107,14 @@ public class CameraActivity extends AppCompatActivity {
         tvCountdown = findViewById(R.id.tvCountdown);
         rvLayouts = findViewById(R.id.rvLayouts);
         layoutPanel = findViewById(R.id.layoutPanel);
+        chipGroupCountdown = findViewById(R.id.chipGroupCountdown);
 
         applyWindowInsets();
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
         setupLayoutList();
+        setupCountdownChips();
         setupListeners();
 
         if (PermissionHelper.hasCameraPermission(this)) {
@@ -121,6 +133,12 @@ public class CameraActivity extends AppCompatActivity {
             backParams.leftMargin = dp(12) + systemBars.left;
             backParams.topMargin = dp(12) + systemBars.top;
             btnBack.setLayoutParams(backParams);
+
+            ViewGroup.MarginLayoutParams chipParams =
+                    (ViewGroup.MarginLayoutParams) chipGroupCountdown.getLayoutParams();
+            chipParams.rightMargin = dp(12) + systemBars.right;
+            chipParams.topMargin = dp(12) + systemBars.top;
+            chipGroupCountdown.setLayoutParams(chipParams);
 
             layoutPanel.setPadding(
                     layoutPanel.getPaddingLeft(),
@@ -154,6 +172,19 @@ public class CameraActivity extends AppCompatActivity {
         layouts.add(new LayoutConfig("layout_strip3", "Strip 3", 3, 3, 1,
                 "1:3", R.drawable.ic_layout_strip3));
         return layouts;
+    }
+
+    /** Chọn 3s hoặc 5s. ChipGroup đã bắt buộc luôn có một chip được chọn. */
+    private void setupCountdownChips() {
+        chipGroupCountdown.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) {
+                return;
+            }
+            int checkedId = checkedIds.get(0);
+            countdownSeconds = checkedId == R.id.chipCountdown5
+                    ? COUNTDOWN_LONG_SECONDS
+                    : COUNTDOWN_SHORT_SECONDS;
+        });
     }
 
     private void setupListeners() {
@@ -220,18 +251,21 @@ public class CameraActivity extends AppCompatActivity {
         }
         capturing = true;
         setCaptureUiEnabled(false);
-        capturedShots.clear();
+        recycleCapturedShots();
         startCountdownForNextShot();
     }
 
     private void startCountdownForNextShot() {
+        if (!capturing) {
+            return;
+        }
         tvCountdown.setVisibility(View.VISIBLE);
-        tvCountdown.setText("3");
+        tvCountdown.setText(String.valueOf(countdownSeconds));
 
         if (countdownTimer != null) {
             countdownTimer.cancel();
         }
-        countdownTimer = new CountdownTimer(COUNTDOWN_MILLIS, COUNTDOWN_INTERVAL,
+        countdownTimer = new CountdownTimer(countdownSeconds * 1000L, COUNTDOWN_INTERVAL,
                 new CountdownTimer.Callback() {
                     @Override
                     public void onTick(int secondsRemaining) {
@@ -263,14 +297,20 @@ public class CameraActivity extends AppCompatActivity {
                 new ImageCapture.OnImageSavedCallback() {
                     @Override
                     public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
+                        // Lượt chụp đã bị hủy (người dùng rời màn hình) thì bỏ kết quả đến muộn.
+                        if (!capturing) {
+                            //noinspection ResultOfMethodCallIgnored
+                            outputFile.delete();
+                            return;
+                        }
+
                         Bitmap shot = CameraUtils.decodeAndOrient(outputFile);
                         if (shot != null) {
                             capturedShots.add(shot);
                         }
 
                         if (capturedShots.size() < selectedLayout.getFrameCount()) {
-                            tvCountdown.postDelayed(
-                                    CameraActivity.this::startCountdownForNextShot, 600L);
+                            tvCountdown.postDelayed(nextShotRunnable, NEXT_SHOT_DELAY);
                         } else {
                             finishCaptureSequence();
                         }
@@ -278,6 +318,9 @@ public class CameraActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(@NonNull ImageCaptureException exception) {
+                        if (!capturing) {
+                            return;
+                        }
                         onCaptureFailed("Chụp ảnh thất bại: " + exception.getMessage());
                     }
                 });
@@ -288,12 +331,7 @@ public class CameraActivity extends AppCompatActivity {
         String path = CameraUtils.saveBitmapToCache(
                 this, collage, "capture_" + System.currentTimeMillis());
 
-        for (Bitmap shot : capturedShots) {
-            if (shot != null && !shot.isRecycled()) {
-                shot.recycle();
-            }
-        }
-        capturedShots.clear();
+        recycleCapturedShots();
         if (collage != null && !collage.isRecycled()) {
             collage.recycle();
         }
@@ -313,10 +351,32 @@ public class CameraActivity extends AppCompatActivity {
     }
 
     private void onCaptureFailed(String message) {
+        cancelCaptureSequence();
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    /**
+     * Dừng lượt chụp đang chạy: hủy bộ đếm, hủy lịch chụp tấm kế tiếp,
+     * giải phóng ảnh đã chụp và trả giao diện về trạng thái ban đầu.
+     */
+    private void cancelCaptureSequence() {
+        if (countdownTimer != null) {
+            countdownTimer.cancel();
+        }
+        tvCountdown.removeCallbacks(nextShotRunnable);
+        recycleCapturedShots();
         capturing = false;
         setCaptureUiEnabled(true);
         tvCountdown.setVisibility(View.GONE);
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void recycleCapturedShots() {
+        for (Bitmap shot : capturedShots) {
+            if (shot != null && !shot.isRecycled()) {
+                shot.recycle();
+            }
+        }
+        capturedShots.clear();
     }
 
     private void setCaptureUiEnabled(boolean enabled) {
@@ -324,6 +384,11 @@ public class CameraActivity extends AppCompatActivity {
         btnBack.setEnabled(enabled);
         btnCapture.setAlpha(enabled ? 1f : 0.5f);
         rvLayouts.setAlpha(enabled ? 1f : 0.5f);
+
+        chipGroupCountdown.setAlpha(enabled ? 1f : 0.5f);
+        for (int i = 0; i < chipGroupCountdown.getChildCount(); i++) {
+            chipGroupCountdown.getChildAt(i).setEnabled(enabled);
+        }
     }
 
     private void navigateBack() {
@@ -340,11 +405,22 @@ public class CameraActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        // Rời màn hình giữa chừng thì hủy lượt chụp, tránh bộ đếm chạy ngầm và chụp khi không còn hiển thị.
+        if (capturing) {
+            cancelCaptureSequence();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (countdownTimer != null) {
             countdownTimer.cancel();
         }
+        tvCountdown.removeCallbacks(nextShotRunnable);
+        recycleCapturedShots();
         if (cameraProvider != null) {
             cameraProvider.unbindAll();
         }

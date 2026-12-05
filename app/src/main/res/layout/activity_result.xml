@@ -73,6 +73,7 @@
         android:textColor="@color/gray_dark"
         android:textSize="12sp" />
 
+    <!-- Ba nút: Lưu ảnh / In ảnh / Chụp mới -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -83,24 +84,53 @@
             android:id="@+id/btnSave"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="Lưu ảnh"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
+            android:textSize="14sp"
             app:backgroundTint="@color/coral_pink"
             app:cornerRadius="24dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPrint"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="In ảnh"
+            android:textAllCaps="false"
+            android:textColor="@color/deep_teal"
+            android:textSize="14sp"
+            app:cornerRadius="24dp"
+            app:strokeColor="@color/deep_teal" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNewShot"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="48dp"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:text="Chụp lượt mới"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="Chụp mới"
             android:textAllCaps="false"
             android:textColor="@color/deep_teal"
+            android:textSize="14sp"
             app:cornerRadius="24dp"
             app:strokeColor="@color/deep_teal" />
 
