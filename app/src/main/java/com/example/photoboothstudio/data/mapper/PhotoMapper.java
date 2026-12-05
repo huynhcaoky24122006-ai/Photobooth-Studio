@@ -11,7 +11,8 @@ import java.util.List;
  *
  * Quy ước giống FrameMapper:
  * - Sao chép nguyên giá trị từng trường. createdAt giữ nguyên đơn vị milliseconds,
- *   ownerId giữ nguyên (UID Firebase hoặc "GUEST"), isPrivate không bị suy diễn lại.
+ *   ownerId giữ nguyên (UID Firebase hoặc "GUEST"), isPrivate không bị suy diễn lại,
+ *   storagePath giữ nguyên (có thể null với ảnh cũ).
  * - Mapper không quyết định ảnh nào được phép lưu vào Room (ví dụ ảnh của GUEST);
  *   việc đó thuộc về PhotoRepository.
  * - Đối tượng đơn null → trả về null; danh sách null → danh sách rỗng.
@@ -34,7 +35,8 @@ public final class PhotoMapper {
                 entity.getPhotoUrl(),
                 entity.getCreatedAt(),
                 entity.getOwnerId(),
-                entity.isPrivate()
+                entity.isPrivate(),
+                entity.getStoragePath()
         );
     }
 
@@ -52,7 +54,8 @@ public final class PhotoMapper {
                 model.getPhotoUrl(),
                 model.getCreatedAt(),
                 model.getOwnerId(),
-                model.isPrivate()
+                model.isPrivate(),
+                model.getStoragePath()
         );
     }
 
