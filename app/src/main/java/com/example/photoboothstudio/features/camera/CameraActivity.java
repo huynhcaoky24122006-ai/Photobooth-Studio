@@ -3,6 +3,7 @@ package com.example.photoboothstudio.features.camera;
 import android.Manifest;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.Preview;
@@ -52,6 +54,8 @@ import java.util.concurrent.Executors;
 /**
  * CameraActivity - màn hình chụp ảnh dùng chung cho Guest và Member.
  * Cho phép chọn bố cục, chọn thời gian đếm ngược (3s hoặc 5s) và chụp đủ số ảnh theo bố cục.
+ * Có nhận diện khuôn mặt thời gian thực (ML Kit) để vẽ khung và gợi ý căn chỉnh.
+ * Gợi ý chỉ mang tính tham khảo, không chặn việc chụp.
  */
 public class CameraActivity extends AppCompatActivity {
 
@@ -61,6 +65,8 @@ public class CameraActivity extends AppCompatActivity {
     private static final long NEXT_SHOT_DELAY = 600L;
 
     private PreviewView previewView;
+    private FaceOverlayView faceOverlay;
+    private TextView tvFaceHint;
     private ImageButton btnBack;
     private FloatingActionButton btnCapture;
     private TextView tvCountdown;
@@ -70,6 +76,8 @@ public class CameraActivity extends AppCompatActivity {
 
     private ProcessCameraProvider cameraProvider;
     private ImageCapture imageCapture;
+    private ImageAnalysis imageAnalysis;
+    private FaceAnalyzer faceAnalyzer;
     private ExecutorService cameraExecutor;
     private CountdownTimer countdownTimer;
 
@@ -102,6 +110,8 @@ public class CameraActivity extends AppCompatActivity {
         setContentView(R.layout.activity_camera);
 
         previewView = findViewById(R.id.previewView);
+        faceOverlay = findViewById(R.id.faceOverlay);
+        tvFaceHint = findViewById(R.id.tvFaceHint);
         btnBack = findViewById(R.id.btnBack);
         btnCapture = findViewById(R.id.btnCapture);
         tvCountdown = findViewById(R.id.tvCountdown);
@@ -112,6 +122,7 @@ public class CameraActivity extends AppCompatActivity {
         applyWindowInsets();
 
         cameraExecutor = Executors.newSingleThreadExecutor();
+        faceAnalyzer = new FaceAnalyzer(this::onFacesDetected);
 
         setupLayoutList();
         setupCountdownChips();
@@ -217,18 +228,27 @@ public class CameraActivity extends AppCompatActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
+    @SuppressWarnings("deprecation")
     private void bindCameraUseCases() {
         if (cameraProvider == null) {
             return;
         }
+        int rotation = getWindowManager().getDefaultDisplay().getRotation();
 
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
         imageCapture = new ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .setTargetRotation(getWindowManager().getDefaultDisplay().getRotation())
+                .setTargetRotation(rotation)
                 .build();
+
+        // Chỉ xử lý khung hình mới nhất, bỏ khung cũ nếu detector chưa kịp.
+        imageAnalysis = new ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setTargetRotation(rotation)
+                .build();
+        imageAnalysis.setAnalyzer(cameraExecutor, faceAnalyzer);
 
         CameraSelector cameraSelector = new CameraSelector.Builder()
                 .requireLensFacing(CameraSelector.LENS_FACING_BACK)
@@ -236,10 +256,49 @@ public class CameraActivity extends AppCompatActivity {
 
         try {
             cameraProvider.unbindAll();
-            cameraProvider.bindToLifecycle(this, cameraSelector, preview, imageCapture);
+            cameraProvider.bindToLifecycle(this, cameraSelector,
+                    preview, imageCapture, imageAnalysis);
         } catch (Exception e) {
             Toast.makeText(this, "Không thể mở Camera: " + e.getMessage(),
                     Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ================= Nhận diện khuôn mặt =================
+
+    /** Được gọi trên main thread mỗi khi ML Kit phân tích xong một khung hình. */
+    private void onFacesDetected(@NonNull List<Rect> faces, int imageWidth, int imageHeight) {
+        if (capturing || isFinishing() || isDestroyed()) {
+            return;
+        }
+        FaceOverlayView.Hint hint = faceOverlay.update(faces, imageWidth, imageHeight);
+        tvFaceHint.setText(hintText(hint));
+        // Đã căn đẹp thì ẩn gợi ý cho màn hình gọn, chỉ hiện khi cần chỉnh.
+        tvFaceHint.setVisibility(hint == FaceOverlayView.Hint.GOOD
+                ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private String hintText(FaceOverlayView.Hint hint) {
+        switch (hint) {
+            case MULTIPLE_FACES:
+                return "Chỉ để một người trong khung";
+            case MOVE_LEFT:
+                return "Dịch sang trái";
+            case MOVE_RIGHT:
+                return "Dịch sang phải";
+            case MOVE_UP:
+                return "Dịch lên trên";
+            case MOVE_DOWN:
+                return "Dịch xuống dưới";
+            case TOO_FAR:
+                return "Lại gần hơn một chút";
+            case TOO_CLOSE:
+                return "Lùi ra xa hơn một chút";
+            case GOOD:
+                return "";
+            case NO_FACE:
+            default:
+                return "Đưa khuôn mặt vào giữa khung";
         }
     }
 
@@ -389,6 +448,20 @@ public class CameraActivity extends AppCompatActivity {
         for (int i = 0; i < chipGroupCountdown.getChildCount(); i++) {
             chipGroupCountdown.getChildAt(i).setEnabled(enabled);
         }
+
+        // Khi đang chụp: tắt phân tích mặt và ẩn khung/gợi ý để không che ảnh.
+        if (faceAnalyzer != null) {
+            faceAnalyzer.setEnabled(enabled);
+        }
+        if (!enabled) {
+            faceOverlay.clear();
+        }
+        int visibility = enabled ? View.VISIBLE : View.GONE;
+        faceOverlay.setVisibility(visibility);
+        tvFaceHint.setVisibility(visibility);
+        if (enabled) {
+            tvFaceHint.setText(hintText(FaceOverlayView.Hint.NO_FACE));
+        }
     }
 
     private void navigateBack() {
@@ -421,8 +494,14 @@ public class CameraActivity extends AppCompatActivity {
         }
         tvCountdown.removeCallbacks(nextShotRunnable);
         recycleCapturedShots();
+        if (imageAnalysis != null) {
+            imageAnalysis.clearAnalyzer();
+        }
         if (cameraProvider != null) {
             cameraProvider.unbindAll();
+        }
+        if (faceAnalyzer != null) {
+            faceAnalyzer.release();
         }
         if (cameraExecutor != null) {
             cameraExecutor.shutdown();
