@@ -4,8 +4,12 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -29,12 +33,14 @@ import com.example.photoboothstudio.features.camera.CameraActivity;
 import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.utils.CameraUtils;
+import com.example.photoboothstudio.utils.CloudFunctionHelper;
 import com.example.photoboothstudio.utils.PermissionHelper;
 import com.google.android.material.button.MaterialButton;
 
 /**
- * ResultActivity - hiển thị ảnh hoàn chỉnh, mã QR, cho phép in và lưu ảnh về máy.
+ * ResultActivity - hiển thị ảnh hoàn chỉnh, cho phép in và lưu ảnh về máy.
  * Với Member: bấm "Lưu ảnh" còn tải ảnh lên Kho Ảnh (Firebase) qua PhotoRepository.
+ * Với Guest: tự gửi ảnh lên server để tạo mã QR tải ảnh có token và hết hạn sau ít phút.
  */
 public class ResultActivity extends AppCompatActivity {
 
@@ -42,14 +48,21 @@ public class ResultActivity extends AppCompatActivity {
 
     private static final String TAG = "ResultActivity";
     private static final String PRINT_JOB_NAME = "Photobooth Studio";
+    private static final int QR_SIZE = 640;
 
     private ImageView ivResult;
     private ImageView ivQrCode;
+    private ProgressBar progressQr;
+    private TextView tvQrCaption;
+    private LinearLayout layoutQr;
     private Bitmap resultBitmap;
     private String imagePath;
     private boolean saving;
     // Ảnh này đã được tải lên Kho Ảnh chưa; tránh tải trùng khi bấm Lưu nhiều lần.
     private boolean cloudSaved;
+    // Trạng thái mã QR của Guest.
+    private boolean qrUploading;
+    private boolean qrReady;
 
     private final ActivityResultLauncher<String[]> storagePermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
@@ -75,6 +88,9 @@ public class ResultActivity extends AppCompatActivity {
 
         ivResult = findViewById(R.id.ivResult);
         ivQrCode = findViewById(R.id.ivQrCode);
+        progressQr = findViewById(R.id.progressQr);
+        tvQrCaption = findViewById(R.id.tvQrCaption);
+        layoutQr = findViewById(R.id.layoutQr);
 
         imagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
         resultBitmap = CameraUtils.decodeFile(imagePath);
@@ -85,14 +101,8 @@ public class ResultActivity extends AppCompatActivity {
         }
         ivResult.setImageBitmap(resultBitmap);
 
-        // QR demo: nội dung sẽ được thay bằng link tải ảnh thật ở giai đoạn sau.
-        String qrContent = "https://photobooth.studio/p/" + System.currentTimeMillis();
-        Bitmap qrBitmap = QRCodeGenerator.generate(qrContent, 640);
-        if (qrBitmap != null) {
-            ivQrCode.setImageBitmap(qrBitmap);
-        }
-
         setupButtons();
+        setupGuestQr();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -116,6 +126,65 @@ public class ResultActivity extends AppCompatActivity {
             Intent intent = new Intent(this, CameraActivity.class);
             startActivity(intent);
             finish();
+        });
+    }
+
+    // ================= QR cho Guest =================
+
+    /** Chỉ Guest mới có mã QR; Member xem ảnh trong Kho Ảnh nên không hiện khối này. */
+    private void setupGuestQr() {
+        String role = SharedPrefManager.getInstance(this).getUserRole();
+        if (!"GUEST".equalsIgnoreCase(role)) {
+            layoutQr.setVisibility(View.GONE);
+            return;
+        }
+        layoutQr.setVisibility(View.VISIBLE);
+        // Khi lỗi, bấm vào dòng chữ để thử lại.
+        tvQrCaption.setOnClickListener(v -> {
+            if (!qrUploading && !qrReady) {
+                requestGuestQr();
+            }
+        });
+        requestGuestQr();
+    }
+
+    private void requestGuestQr() {
+        if (imagePath == null) {
+            return;
+        }
+        qrUploading = true;
+        ivQrCode.setImageDrawable(null);
+        progressQr.setVisibility(View.VISIBLE);
+        tvQrCaption.setText("Đang tạo mã QR...");
+
+        CloudFunctionHelper.uploadGuestPhoto(imagePath, new CloudFunctionHelper.GuestUploadCallback() {
+            @Override
+            public void onSuccess(@NonNull String qrUrl, int ttlSeconds) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                qrUploading = false;
+                progressQr.setVisibility(View.GONE);
+                Bitmap qr = QRCodeGenerator.generate(qrUrl, QR_SIZE);
+                if (qr == null) {
+                    tvQrCaption.setText("Không tạo được mã QR. Bấm vào đây để thử lại.");
+                    return;
+                }
+                qrReady = true;
+                ivQrCode.setImageBitmap(qr);
+                tvQrCaption.setText("Quét mã QR để tải ảnh (hiệu lực khoảng "
+                        + Math.max(1, ttlSeconds / 60) + " phút)");
+            }
+
+            @Override
+            public void onError(@NonNull String error) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                qrUploading = false;
+                progressQr.setVisibility(View.GONE);
+                tvQrCaption.setText(error + "\nBấm vào đây để thử lại.");
+            }
         });
     }
 
