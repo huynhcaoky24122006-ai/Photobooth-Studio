@@ -8,43 +8,56 @@ import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.models.RewardClaim;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.Transaction;
+import com.google.firebase.functions.FirebaseFunctions;
+import com.google.firebase.functions.FirebaseFunctionsException;
 
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
 
 /**
- * FirestoreHelper bọc FirebaseFirestore: đọc/ghi User, Frame, Sticker, Photo, RewardClaim.
- *
- * Quy ước:
- * - Lớp này CHỈ làm việc với Firestore. Không đụng Room, SharedPrefManager hay Firebase Auth;
- *   việc đồng bộ Room và kiểm tra isLocked khi đăng nhập thuộc về Repository.
- * - Kết quả trả về qua FirestoreCallback, chạy trên main thread. Thông báo lỗi đã được dịch
- *   sang tiếng Việt để hiển thị thẳng cho người dùng.
- * - Các thao tác động đến Xu (mua Frame/Sticker, điểm danh, tặng Xu) dùng Transaction để
- *   kiểm tra và trừ/cộng Xu trong một bước, tránh mua hai lần hoặc điểm danh hai lần.
- * - Tên field trên Firestore do Firestore tự suy ra từ getter của model:
- *   isVIP() -> "vip", isLocked() -> "locked", isPrivate() -> "private".
- *   Các hằng FIELD_* bên dưới phải khớp với quy tắc này.
- * - Model phải có constructor rỗng để toObject()/toObjects() hoạt động (đã có sẵn).
+ * FirestoreHelper bọc FirebaseFirestore & FirebaseFunctions:
+ * Đọc/ghi User, Frame, Sticker, Photo, RewardClaim và gọi các Callable Functions backend.
  */
 public class FirestoreHelper {
 
-    /** Callback chung cho các thao tác bất đồng bộ của Firestore. */
+    /** Callback chung cho các thao tác bất đồng bộ. */
     public interface FirestoreCallback<T> {
         void onSuccess(T result);
 
         void onError(@NonNull String message);
+    }
+
+    public static class DailyRewardResult {
+        public final int newBalance;
+        public final int rewardCoins;
+        public final String claimDate;
+        public final int dayIndex;
+        public final int streak;
+
+        public DailyRewardResult(
+                int newBalance,
+                int rewardCoins,
+                String claimDate,
+                int dayIndex,
+                int streak
+        ) {
+            this.newBalance = newBalance;
+            this.rewardCoins = rewardCoins;
+            this.claimDate = claimDate;
+            this.dayIndex = dayIndex;
+            this.streak = streak;
+        }
     }
 
     // ==================== TÊN COLLECTION / FIELD ====================
@@ -68,33 +81,15 @@ public class FirestoreHelper {
     public static final String FIELD_USER_ID = "userId";
 
     private static final String ROLE_MEMBER = "MEMBER";
-    private static final String ROLE_ADMIN = "ADMIN";
-
-    /** Kết quả nội bộ của Transaction: thành công kèm số Xu mới, hoặc thất bại kèm lý do. */
-    private static final class TxResult {
-        final String error; // null nếu thành công
-        final int coins;
-
-        private TxResult(String error, int coins) {
-            this.error = error;
-            this.coins = coins;
-        }
-
-        static TxResult ok(long coins) {
-            return new TxResult(null, (int) coins);
-        }
-
-        static TxResult fail(String message) {
-            return new TxResult(message, 0);
-        }
-    }
 
     private static volatile FirestoreHelper instance;
 
     private final FirebaseFirestore db;
+    private final FirebaseFunctions functions;
 
     private FirestoreHelper() {
         this.db = FirebaseFirestore.getInstance();
+        this.functions = FirebaseFunctions.getInstance("us-central1");
     }
 
     public static FirestoreHelper getInstance() {
@@ -139,182 +134,241 @@ public class FirestoreHelper {
                 User.class, callback);
     }
 
-    /**
-     * Khóa / mở khóa tài khoản. Không cho khóa tài khoản ADMIN.
-     * Việc chặn Admin tự khóa chính mình do Activity kiểm tra (so với UID đang đăng nhập).
-     */
-    public void setUserLocked(String uid, boolean locked, @NonNull FirestoreCallback<Void> callback) {
-        if (isEmpty(uid)) {
-            callback.onError("Thiếu ID người dùng.");
+    // ==================== ADMIN OPERATIONS ====================
+
+    // Tặng Xu (Admin Callable)
+    public void addCoins(
+            String uid,
+            int amount,
+            @NonNull FirestoreCallback<Integer> callback
+    ) {
+        if (isEmpty(uid) || amount <= 0) {
+            callback.onError("Thông tin tặng Xu không hợp lệ.");
             return;
         }
-        DocumentReference userRef = db.collection(COL_USERS).document(uid);
-        deliverVoid(db.runTransaction(tx -> {
-            DocumentSnapshot snap = tx.get(userRef);
-            if (!snap.exists()) {
-                return TxResult.fail("Không tìm thấy tài khoản.");
-            }
-            if (ROLE_ADMIN.equals(snap.getString(FIELD_ROLE))) {
-                return TxResult.fail("Không thể khóa tài khoản Admin.");
-            }
-            tx.update(userRef, FIELD_LOCKED, locked);
-            return TxResult.ok(0);
-        }), callback);
+
+        if (!requireCurrentUser(null, callback)) {
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("targetUid", uid);
+        data.put("amount", amount);
+
+        functions.getHttpsCallable("adminAddCoins")
+                .call(data)
+                .addOnSuccessListener(result -> {
+                    Object raw = result.getData();
+
+                    if (!(raw instanceof Map)) {
+                        callback.onError("Dữ liệu trả về không hợp lệ.");
+                        return;
+                    }
+
+                    Object balance = ((Map<?, ?>) raw).get("newBalance");
+
+                    if (!(balance instanceof Number)) {
+                        callback.onError("Không đọc được số dư mới.");
+                        return;
+                    }
+
+                    callback.onSuccess(((Number) balance).intValue());
+                })
+                .addOnFailureListener(e ->
+                        callback.onError(toCallableMessage(e))
+                );
     }
 
-    /** Cấp / thu hồi quyền VIP (Admin). */
-    public void setUserVip(String uid, boolean vip, @NonNull FirestoreCallback<Void> callback) {
+    // Cấp / thu hồi VIP (Admin Callable)
+    public void setUserVip(
+            String uid,
+            boolean vip,
+            @NonNull FirestoreCallback<Void> callback
+    ) {
         if (isEmpty(uid)) {
             callback.onError("Thiếu ID người dùng.");
             return;
         }
-        db.collection(COL_USERS).document(uid).update(FIELD_VIP, vip)
-                .addOnSuccessListener(unused -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(toMessage(e)));
+
+        if (!requireCurrentUser(null, callback)) {
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("targetUid", uid);
+        data.put("vip", vip);
+
+        functions.getHttpsCallable("adminSetUserVip")
+                .call(data)
+                .addOnSuccessListener(result ->
+                        callback.onSuccess(null)
+                )
+                .addOnFailureListener(e ->
+                        callback.onError(toCallableMessage(e))
+                );
     }
 
-    /** Tặng Xu cho một tài khoản (Admin). Trả về số Xu mới. */
-    public void addCoins(String uid, int amount, @NonNull FirestoreCallback<Integer> callback) {
+    // Khóa / mở khóa tài khoản (Admin Callable)
+    public void setUserLocked(
+            String uid,
+            boolean locked,
+            @NonNull FirestoreCallback<Void> callback
+    ) {
         if (isEmpty(uid)) {
             callback.onError("Thiếu ID người dùng.");
             return;
         }
-        if (amount <= 0) {
-            callback.onError("Số Xu phải lớn hơn 0.");
+
+        if (!requireCurrentUser(null, callback)) {
             return;
         }
-        DocumentReference userRef = db.collection(COL_USERS).document(uid);
-        deliverCoins(db.runTransaction(tx -> {
-            DocumentSnapshot snap = tx.get(userRef);
-            if (!snap.exists()) {
-                return TxResult.fail("Không tìm thấy tài khoản.");
-            }
-            long newCoins = longOf(snap, FIELD_COINS) + amount;
-            tx.update(userRef, FIELD_COINS, newCoins);
-            return TxResult.ok(newCoins);
-        }), callback);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("targetUid", uid);
+        data.put("locked", locked);
+
+        functions.getHttpsCallable("adminSetUserLocked")
+                .call(data)
+                .addOnSuccessListener(result ->
+                        callback.onSuccess(null)
+                )
+                .addOnFailureListener(e ->
+                        callback.onError(toCallableMessage(e))
+                );
     }
 
     // ==================== MUA FRAME / STICKER ====================
 
-    /**
-     * Mua Frame bằng Xu. Giá lấy từ document Frame trên Firestore (không tin giá từ client).
-     * Trong một Transaction: kiểm tra tài khoản, đã sở hữu chưa, VIP, đủ Xu; rồi trừ Xu và
-     * thêm frameId vào unlockedFrameIds. Trả về số Xu còn lại.
-     */
-    public void purchaseFrame(String uid, String frameId, @NonNull FirestoreCallback<Integer> callback) {
-        purchaseItem(uid, frameId, COL_FRAMES, FIELD_UNLOCKED_FRAMES,
-                "Không tìm thấy Frame này.", callback);
+    public void purchaseFrame(
+            String uid,
+            String frameId,
+            @NonNull FirestoreCallback<Integer> callback
+    ) {
+        purchaseItemCallable(uid, frameId, "purchaseFrame", callback);
     }
 
-    /** Mua Sticker bằng Xu. Quy tắc giống purchaseFrame, thêm vào unlockedStickerIds. */
-    public void purchaseSticker(String uid, String stickerId, @NonNull FirestoreCallback<Integer> callback) {
-        purchaseItem(uid, stickerId, COL_STICKERS, FIELD_UNLOCKED_STICKERS,
-                "Không tìm thấy Sticker này.", callback);
+    public void purchaseSticker(
+            String uid,
+            String stickerId,
+            @NonNull FirestoreCallback<Integer> callback
+    ) {
+        purchaseItemCallable(uid, stickerId, "purchaseSticker", callback);
     }
 
-    @SuppressWarnings("unchecked")
-    private void purchaseItem(String uid, String itemId, String itemCollection,
-                              String unlockedField, String itemNotFoundMessage,
-                              FirestoreCallback<Integer> callback) {
-        if (isEmpty(uid) || isEmpty(itemId)) {
-            callback.onError("Thiếu thông tin mua hàng.");
+    private void purchaseItemCallable(
+            String uid,
+            String itemId,
+            String functionName,
+            FirestoreCallback<Integer> callback
+    ) {
+        if (isEmpty(itemId)) {
+            callback.onError("Thiếu ID vật phẩm.");
             return;
         }
-        DocumentReference userRef = db.collection(COL_USERS).document(uid);
-        DocumentReference itemRef = db.collection(itemCollection).document(itemId);
 
-        deliverCoins(db.runTransaction(tx -> {
-            // Firestore yêu cầu đọc xong hết rồi mới ghi.
-            DocumentSnapshot userSnap = tx.get(userRef);
-            DocumentSnapshot itemSnap = tx.get(itemRef);
+        if (!requireCurrentUser(uid, callback)) {
+            return;
+        }
 
-            if (!userSnap.exists()) {
-                return TxResult.fail("Không tìm thấy tài khoản.");
-            }
-            if (!itemSnap.exists()) {
-                return TxResult.fail(itemNotFoundMessage);
-            }
-            if (Boolean.TRUE.equals(userSnap.getBoolean(FIELD_LOCKED))) {
-                return TxResult.fail("Tài khoản đã bị khóa.");
-            }
+        Map<String, Object> data = new HashMap<>();
+        data.put("itemId", itemId);
 
-            List<String> owned = (List<String>) userSnap.get(unlockedField);
-            if (owned != null && owned.contains(itemId)) {
-                return TxResult.fail("Bạn đã sở hữu vật phẩm này.");
-            }
+        functions.getHttpsCallable(functionName)
+                .call(data)
+                .addOnSuccessListener(result -> {
+                    Object raw = result.getData();
 
-            boolean itemIsVip = Boolean.TRUE.equals(itemSnap.getBoolean(FIELD_VIP));
-            boolean userIsVip = Boolean.TRUE.equals(userSnap.getBoolean(FIELD_VIP));
-            if (itemIsVip && !userIsVip) {
-                return TxResult.fail("Vật phẩm này chỉ dành cho thành viên VIP.");
-            }
+                    if (!(raw instanceof Map)) {
+                        callback.onError("Dữ liệu trả về không hợp lệ.");
+                        return;
+                    }
 
-            long price = longOf(itemSnap, FIELD_PRICE);
-            long coins = longOf(userSnap, FIELD_COINS);
-            if (coins < price) {
-                return TxResult.fail("Bạn không đủ Xu để mua.");
-            }
+                    Object balance = ((Map<?, ?>) raw).get("newBalance");
 
-            long newCoins = coins - price;
-            tx.update(userRef,
-                    FIELD_COINS, newCoins,
-                    unlockedField, FieldValue.arrayUnion(itemId));
-            return TxResult.ok(newCoins);
-        }), callback);
+                    if (!(balance instanceof Number)) {
+                        callback.onError("Không đọc được số dư Xu.");
+                        return;
+                    }
+
+                    callback.onSuccess(((Number) balance).intValue());
+                })
+                .addOnFailureListener(e ->
+                        callback.onError(toCallableMessage(e))
+                );
     }
 
     // ==================== ĐIỂM DANH ====================
 
-    /** Ngày hiện tại theo giờ của thiết bị, định dạng "yyyy-MM-dd" (khớp RewardClaim.claimDate). */
+    /** Ngày hiện tại theo giờ Việt Nam (Asia/Ho_Chi_Minh), định dạng "yyyy-MM-dd". */
     public static String getTodayDate() {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        sdf.setTimeZone(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+        return sdf.format(new Date());
     }
 
-    /** Id của lượt điểm danh, ví dụ "claim_uid123_20261021". Mỗi user chỉ có một id mỗi ngày. */
+    /** Id của lượt điểm danh, ví dụ "claim_uid123_20261021". */
     public static String buildClaimId(String uid, String claimDate) {
         return "claim_" + uid + "_" + claimDate.replace("-", "");
     }
 
-    /**
-     * Điểm danh nhận Xu cho ngày hôm nay. Trong một Transaction: nếu hôm nay đã có lượt điểm danh
-     * thì báo lỗi, nếu chưa thì tạo RewardClaim và cộng Xu. Trả về số Xu mới.
-     * Số Xu của từng ngày trong bảng 7 ngày do nơi gọi quyết định.
-     */
-    public void claimDailyReward(String uid, int rewardCoins, @NonNull FirestoreCallback<Integer> callback) {
-        if (isEmpty(uid)) {
-            callback.onError("Thiếu ID người dùng.");
+    // API mới điểm danh via Callable Function
+    public void claimDailyReward(
+            String uid,
+            FirestoreCallback<DailyRewardResult> callback
+    ) {
+        if (!requireCurrentUser(uid, callback)) {
             return;
         }
-        if (rewardCoins <= 0) {
-            callback.onError("Số Xu thưởng không hợp lệ.");
-            return;
-        }
-        String today = getTodayDate();
-        String claimId = buildClaimId(uid, today);
-        DocumentReference userRef = db.collection(COL_USERS).document(uid);
-        DocumentReference claimRef = db.collection(COL_REWARD_CLAIMS).document(claimId);
 
-        deliverCoins(db.runTransaction(tx -> {
-            DocumentSnapshot userSnap = tx.get(userRef);
-            DocumentSnapshot claimSnap = tx.get(claimRef);
+        functions.getHttpsCallable("claimDailyReward")
+                .call(new HashMap<>())
+                .addOnSuccessListener(result -> {
+                    Object raw = result.getData();
 
-            if (!userSnap.exists()) {
-                return TxResult.fail("Không tìm thấy tài khoản.");
-            }
-            if (Boolean.TRUE.equals(userSnap.getBoolean(FIELD_LOCKED))) {
-                return TxResult.fail("Tài khoản đã bị khóa.");
-            }
-            if (claimSnap.exists()) {
-                return TxResult.fail("Hôm nay bạn đã điểm danh rồi.");
+                    if (!(raw instanceof Map)) {
+                        callback.onError("Dữ liệu điểm danh không hợp lệ.");
+                        return;
+                    }
+
+                    Map<?, ?> data = (Map<?, ?>) raw;
+
+                    try {
+                        DailyRewardResult reward = new DailyRewardResult(
+                                ((Number) data.get("newBalance")).intValue(),
+                                ((Number) data.get("rewardCoins")).intValue(),
+                                (String) data.get("claimDate"),
+                                ((Number) data.get("dayIndex")).intValue(),
+                                ((Number) data.get("streak")).intValue()
+                        );
+
+                        callback.onSuccess(reward);
+
+                    } catch (Exception e) {
+                        callback.onError("Không thể đọc kết quả điểm danh.");
+                    }
+                })
+                .addOnFailureListener(e ->
+                        callback.onError(toCallableMessage(e))
+                );
+    }
+
+    // Giữ API cũ tương thích ngược
+    public void claimDailyReward(
+            String uid,
+            int rewardCoins,
+            FirestoreCallback<Integer> callback
+    ) {
+        claimDailyReward(uid, new FirestoreCallback<DailyRewardResult>() {
+            @Override
+            public void onSuccess(DailyRewardResult result) {
+                callback.onSuccess(result.newBalance);
             }
 
-            long newCoins = longOf(userSnap, FIELD_COINS) + rewardCoins;
-            tx.update(userRef, FIELD_COINS, newCoins);
-            tx.set(claimRef, new RewardClaim(claimId, uid, rewardCoins, today,
-                    System.currentTimeMillis()));
-            return TxResult.ok(newCoins);
-        }), callback);
+            @Override
+            public void onError(String message) {
+                callback.onError(message);
+            }
+        });
     }
 
     /** Hôm nay user đã điểm danh chưa. */
@@ -329,13 +383,12 @@ public class FirestoreHelper {
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
     }
 
-    /** Lịch sử điểm danh của user, mới nhất trước (cho bảng 7 ngày). */
+    /** Lịch sử điểm danh của user, mới nhất trước. */
     public void getClaimsOfUser(String uid, @NonNull FirestoreCallback<List<RewardClaim>> callback) {
         if (isEmpty(uid)) {
             callback.onError("Thiếu ID người dùng.");
             return;
         }
-        // Sắp xếp phía client để không phải tạo composite index trên Firestore.
         db.collection(COL_REWARD_CLAIMS).whereEqualTo(FIELD_USER_ID, uid).get()
                 .addOnSuccessListener(snapshot -> {
                     List<RewardClaim> claims = snapshot.toObjects(RewardClaim.class);
@@ -397,7 +450,6 @@ public class FirestoreHelper {
             callback.onError("Thiếu ID người dùng.");
             return;
         }
-        // Sắp xếp phía client để không phải tạo composite index trên Firestore.
         db.collection(COL_PHOTOS).whereEqualTo(FIELD_OWNER_ID, ownerId).get()
                 .addOnSuccessListener(snapshot -> {
                     List<Photo> photos = snapshot.toObjects(Photo.class);
@@ -443,7 +495,7 @@ public class FirestoreHelper {
         long now = System.currentTimeMillis();
         long expiresAt = now + (5 * 60 * 1000); // Hết hạn sau 5 phút
 
-        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        Map<String, Object> data = new HashMap<>();
         data.put("email", email.trim().toLowerCase());
         data.put("code", code.trim());
         data.put("createdAt", now);
@@ -479,7 +531,6 @@ public class FirestoreHelper {
                     }
 
                     if (savedCode != null && savedCode.equals(inputCode.trim())) {
-                        // Xóa mã sau khi xác thực thành công
                         db.collection(COL_OTP_CODES).document(docId).delete();
                         callback.onSuccess(true);
                     } else {
@@ -491,36 +542,29 @@ public class FirestoreHelper {
 
     // ==================== HỖ TRỢ ====================
 
+    private boolean requireCurrentUser(
+            @Nullable String expectedUid,
+            FirestoreCallback<?> callback
+    ) {
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+
+        if (currentUser == null) {
+            callback.onError("Vui lòng đăng nhập.");
+            return false;
+        }
+
+        if (!isEmpty(expectedUid) && !expectedUid.equals(currentUser.getUid())) {
+            callback.onError("Tài khoản đăng nhập không hợp lệ.");
+            return false;
+        }
+
+        return true;
+    }
+
     private <T> void fetchList(Query query, Class<T> clazz, FirestoreCallback<List<T>> callback) {
         query.get()
                 .addOnSuccessListener(snapshot -> callback.onSuccess(snapshot.toObjects(clazz)))
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
-    }
-
-    private void deliverCoins(Task<TxResult> task, FirestoreCallback<Integer> callback) {
-        task.addOnSuccessListener(result -> {
-            if (result.error != null) {
-                callback.onError(result.error);
-            } else {
-                callback.onSuccess(result.coins);
-            }
-        }).addOnFailureListener(e -> callback.onError(toMessage(e)));
-    }
-
-    private void deliverVoid(Task<TxResult> task, FirestoreCallback<Void> callback) {
-        task.addOnSuccessListener(result -> {
-            if (result.error != null) {
-                callback.onError(result.error);
-            } else {
-                callback.onSuccess(null);
-            }
-        }).addOnFailureListener(e -> callback.onError(toMessage(e)));
-    }
-
-    /** Đọc field số nguyên, thiếu field thì coi là 0. */
-    private static long longOf(DocumentSnapshot snapshot, String field) {
-        Long value = snapshot.getLong(field);
-        return value != null ? value : 0L;
     }
 
     private static boolean isEmpty(@Nullable String s) {
@@ -545,5 +589,43 @@ public class FirestoreHelper {
             }
         }
         return "Đã xảy ra lỗi. Vui lòng thử lại.";
+    }
+
+    private String toCallableMessage(Exception e) {
+        if (e instanceof FirebaseFunctionsException) {
+            FirebaseFunctionsException.Code code =
+                    ((FirebaseFunctionsException) e).getCode();
+
+            switch (code) {
+                case UNAUTHENTICATED:
+                    return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+
+                case PERMISSION_DENIED:
+                    return "Bạn không có quyền thực hiện thao tác này.";
+
+                case NOT_FOUND:
+                    return "Không tìm thấy dữ liệu yêu cầu.";
+
+                case ALREADY_EXISTS:
+                    return "Bạn đã thực hiện thao tác này rồi.";
+
+                case INVALID_ARGUMENT:
+                    return "Thông tin gửi lên không hợp lệ.";
+
+                case FAILED_PRECONDITION:
+                    return "Không thể thực hiện thao tác trong trạng thái hiện tại.";
+
+                case UNAVAILABLE:
+                    return "Máy chủ hiện không khả dụng. Vui lòng thử lại.";
+
+                case DEADLINE_EXCEEDED:
+                    return "Máy chủ phản hồi quá chậm. Vui lòng thử lại.";
+
+                default:
+                    return "Đã xảy ra lỗi máy chủ. Vui lòng thử lại.";
+            }
+        }
+
+        return "Không thể kết nối máy chủ. Vui lòng kiểm tra Internet.";
     }
 }
