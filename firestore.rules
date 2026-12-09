@@ -44,8 +44,7 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if validMemberCreate(userId);
       allow update: if signedIn() && (
-        isAdmin()
-        || (
+        (
           isOwner(userId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string
@@ -84,9 +83,9 @@ service cloud.firestore {
         && request.resource.data.id == photoId
         && request.resource.data.ownerId is string
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.photoUrl is string
-        && request.resource.data.photoUrl.size() > 0
-        && request.resource.data.photoUrl.size() <= 2048
+        && (!request.resource.data.keys().hasAny(['photoUrl'])
+            || (request.resource.data.photoUrl is string
+                && request.resource.data.photoUrl.size() <= 2048))
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt >= 0
         && request.resource.data.private is bool

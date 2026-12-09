@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.data.remote.FirebaseStorageHelper;
 import com.example.photoboothstudio.models.Photo;
 
 import java.util.ArrayList;
@@ -19,7 +20,7 @@ import java.util.List;
 
 /**
  * GalleryAdapter - hiển thị lưới ảnh trong Kho Ảnh của Member.
- * Ảnh được tải từ URL trên Firebase Storage bằng Glide.
+ * Ảnh mới tải bằng StorageReference. photoUrl chỉ là fallback tương thích dữ liệu cũ.
  */
 public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.PhotoViewHolder> {
 
@@ -55,8 +56,15 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.PhotoVie
     public void onBindViewHolder(@NonNull PhotoViewHolder holder, int position) {
         Photo photo = photos.get(position);
 
+        Object glideModel;
+        if ((photo.getStoragePath() == null || photo.getStoragePath().trim().isEmpty())
+                && photo.getPhotoUrl() != null && !photo.getPhotoUrl().trim().isEmpty()) {
+            glideModel = photo.getPhotoUrl();
+        } else {
+            glideModel = FirebaseStorageHelper.getInstance().resolveMemberPhotoReference(photo);
+        }
         Glide.with(holder.itemView.getContext())
-                .load(photo.getPhotoUrl())
+                .load(glideModel)
                 .centerCrop()
                 .placeholder(new ColorDrawable(Color.parseColor("#EEEEEE")))
                 .error(R.drawable.ic_frame_none)

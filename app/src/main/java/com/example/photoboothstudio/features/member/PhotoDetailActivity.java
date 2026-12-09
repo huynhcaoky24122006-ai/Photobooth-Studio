@@ -24,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.data.remote.FirebaseStorageHelper;
 import com.example.photoboothstudio.data.repository.PhotoRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.models.Photo;
@@ -133,8 +134,15 @@ public class PhotoDetailActivity extends AppCompatActivity {
     }
 
     private void showPhoto() {
+        Object glideModel;
+        if ((photo.getStoragePath() == null || photo.getStoragePath().trim().isEmpty())
+                && photo.getPhotoUrl() != null && !photo.getPhotoUrl().trim().isEmpty()) {
+            glideModel = photo.getPhotoUrl();
+        } else {
+            glideModel = FirebaseStorageHelper.getInstance().resolveMemberPhotoReference(photo);
+        }
         Glide.with(this)
-                .load(photo.getPhotoUrl())
+                .load(glideModel)
                 .error(R.drawable.ic_frame_none)
                 .into(ivPhoto);
 
@@ -157,22 +165,32 @@ public class PhotoDetailActivity extends AppCompatActivity {
     }
 
     private void downloadToDevice() {
-        final String url = photo.getPhotoUrl();
         if (busy) {
             return;
         }
-        if (url == null || url.trim().isEmpty()) {
-            CustomAlertDialog.showError(this, "Tải ảnh thất bại", "Ảnh này không có đường dẫn tải.");
+        final boolean legacyUrlFallback =
+                (photo.getStoragePath() == null || photo.getStoragePath().trim().isEmpty())
+                        && photo.getPhotoUrl() != null && !photo.getPhotoUrl().trim().isEmpty();
+        if (!legacyUrlFallback
+                && (photo.getStoragePath() == null || photo.getStoragePath().trim().isEmpty())
+                && (photo.getId() == null || photo.getOwnerId() == null)) {
+            CustomAlertDialog.showError(this, "Tải ảnh thất bại", "Ảnh này thiếu storagePath và metadata legacy.");
             return;
         }
+
         setBusy(true);
         final Context appContext = getApplicationContext();
 
         new Thread(() -> {
             boolean saved = false;
             try {
-                // Glide giữ quyền quản lý bitmap này nên không tự recycle.
-                Bitmap bitmap = Glide.with(appContext).asBitmap().load(url).submit().get();
+                Object glideModel;
+                if (legacyUrlFallback) {
+                    glideModel = photo.getPhotoUrl();
+                } else {
+                    glideModel = FirebaseStorageHelper.getInstance().resolveMemberPhotoReference(photo);
+                }
+                Bitmap bitmap = Glide.with(appContext).asBitmap().load(glideModel).submit().get();
                 saved = CameraUtils.saveBitmapToGallery(
                         appContext, bitmap, "photobooth_" + System.currentTimeMillis());
             } catch (Exception e) {

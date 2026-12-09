@@ -7,9 +7,7 @@ service firebase.storage {
     }
 
     function isAdmin() {
-      return signedIn()
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.locked != true;
+      return signedIn() && request.auth.token.admin == true;
     }
 
     function validMemberPhotoCreate(uid) {

@@ -140,14 +140,7 @@ public class FirebaseStorageHelper {
                 .build();
 
         ref.putFile(localUri, metadata)
-                .continueWithTask(task -> {
-                    if (!task.isSuccessful()) {
-                        Exception e = task.getException();
-                        throw e != null ? e : new IllegalStateException("Upload thất bại");
-                    }
-                    return ref.getDownloadUrl();
-                })
-                .addOnSuccessListener(uri -> callback.onSuccess(uri.toString(), storagePath))
+                .addOnSuccessListener(unused -> callback.onSuccess("", storagePath))
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
     }
 
@@ -224,5 +217,21 @@ public class FirebaseStorageHelper {
             }
         }
         return "Đã xảy ra lỗi. Vui lòng thử lại.";
+    }
+
+    /** Tạo StorageReference từ storagePath chuẩn. */
+    @NonNull
+    public StorageReference getMemberPhotoReference(@NonNull String storagePath) {
+        return storage.getReference().child(storagePath);
+    }
+
+    /** Tạo reference fallback theo quy ước cho dữ liệu ảnh cũ chưa lưu storagePath. */
+    @NonNull
+    public StorageReference resolveMemberPhotoReference(@NonNull com.example.photoboothstudio.models.Photo photo) {
+        String path = photo.getStoragePath();
+        if (path != null && !path.trim().isEmpty()) {
+            return getMemberPhotoReference(path);
+        }
+        return storage.getReference().child(memberPhotoPath(photo.getOwnerId(), photo.getId()));
     }
 }
