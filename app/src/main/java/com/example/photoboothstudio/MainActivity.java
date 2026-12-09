@@ -130,7 +130,6 @@ public class MainActivity extends AppCompatActivity {
                     .add(R.id.fragmentContainer, shopFragment, "SHOP").hide(shopFragment)
                     .commit();
             activeFragment = profileFragment;
-            currentTab = TAB_PROFILE;
         } else {
             if (galleryFragment != null && galleryFragment.isVisible()) {
                 activeFragment = galleryFragment;
@@ -159,7 +158,10 @@ public class MainActivity extends AppCompatActivity {
         if (tabIndex < TAB_PROFILE || tabIndex > TAB_SHOP) {
             tabIndex = TAB_PROFILE;
         }
-        if (currentTab == tabIndex) return;
+        if (currentTab == tabIndex) {
+            updateTabColors(tabIndex);
+            return;
+        }
 
         Fragment targetFragment = null;
         switch (tabIndex) {

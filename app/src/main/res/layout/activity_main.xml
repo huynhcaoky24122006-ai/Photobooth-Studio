@@ -41,7 +41,7 @@
                 android:layout_height="22dp"
                 android:contentDescription="Profile"
                 android:src="@drawable/ic_nav_profile"
-                app:tint="#E88D7D" />
+                app:tint="#757575" />
 
             <TextView
                 android:id="@+id/tvNavProfile"
@@ -49,9 +49,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Profile"
-                android:textColor="#E88D7D"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textColor="#757575"
+                android:textSize="11sp" />
 
         </LinearLayout>
 
@@ -72,7 +71,7 @@
                 android:layout_height="22dp"
                 android:contentDescription="Camera"
                 android:src="@drawable/ic_nav_camera"
-                app:tint="#A87B75" />
+                app:tint="#757575" />
 
             <TextView
                 android:id="@+id/tvNavCamera"
@@ -80,7 +79,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Chụp Ảnh"
-                android:textColor="#A87B75"
+                android:textColor="#757575"
                 android:textSize="11sp" />
 
         </LinearLayout>
@@ -102,7 +101,7 @@
                 android:layout_height="22dp"
                 android:contentDescription="Gallery"
                 android:src="@drawable/ic_nav_gallery"
-                app:tint="#A87B75" />
+                app:tint="#757575" />
 
             <TextView
                 android:id="@+id/tvNavGallery"
@@ -110,12 +109,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="Kho Ảnh"
-                android:textColor="#A87B75"
+                android:textColor="#757575"
                 android:textSize="11sp" />
 
         </LinearLayout>
 
-        <!-- Shop Frame Tab -->
+        <!-- Shop Tab -->
         <LinearLayout
             android:id="@+id/btnNavShop"
             android:layout_width="0dp"
@@ -132,15 +131,15 @@
                 android:layout_height="22dp"
                 android:contentDescription="Shop"
                 android:src="@drawable/ic_nav_shop"
-                app:tint="#A87B75" />
+                app:tint="#757575" />
 
             <TextView
                 android:id="@+id/tvNavShop"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Shop Frame"
-                android:textColor="#A87B75"
+                android:text="Shop"
+                android:textColor="#757575"
                 android:textSize="11sp" />
 
         </LinearLayout>
