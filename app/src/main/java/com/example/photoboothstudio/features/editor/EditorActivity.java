@@ -236,7 +236,7 @@ public class EditorActivity extends AppCompatActivity {
 
             @Override public void onPersistenceError(String message) {
                 if (isFinishing() || isDestroyed()) return;
-                finishResourcesLoading();
+                // KHÔNG gọi finishResourcesLoading() ở đây vì onRemoteUpdated() đã gọi rồi.
             }
 
             @Override public void onError(@NonNull String message) {
@@ -305,7 +305,7 @@ public class EditorActivity extends AppCompatActivity {
 
             @Override public void onPersistenceError(String message) {
                 if (isFinishing() || isDestroyed()) return;
-                finishResourcesLoading();
+                // KHÔNG gọi finishResourcesLoading() ở đây vì onRemoteUpdated() đã gọi rồi.
             }
 
             @Override public void onError(@NonNull String message) {

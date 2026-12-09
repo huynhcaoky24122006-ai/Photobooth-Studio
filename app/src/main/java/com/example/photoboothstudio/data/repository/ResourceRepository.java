@@ -63,13 +63,13 @@ public class ResourceRepository {
         final AtomicBoolean cacheEmitted = new AtomicBoolean(false);
         final AtomicBoolean remoteTerminalCalled = new AtomicBoolean(false);
 
-        // 1. Load cache first on background thread
+        // 1. Load cache first on background thread with proper error logging
         executor.execute(() -> {
-            List<Frame> cached;
+            List<Frame> cached = new ArrayList<>();
             try {
                 cached = FrameMapper.toModelList(AppDatabase.getInstance(appContext).frameDao().getAllFrames());
             } catch (Exception e) {
-                cached = new ArrayList<>();
+                Log.e(TAG, "Room cache read error (frames): " + e.getMessage(), e);
             }
             final List<Frame> result = cached;
             if (!result.isEmpty()) {
@@ -111,11 +111,11 @@ public class ResourceRepository {
                 @Override public void onError(@NonNull String message) {
                     if (remoteTerminalCalled.getAndSet(true)) return;
                     executor.execute(() -> {
-                        List<Frame> fallback;
+                        List<Frame> fallback = new ArrayList<>();
                         try {
                             fallback = FrameMapper.toModelList(AppDatabase.getInstance(appContext).frameDao().getAllFrames());
                         } catch (Exception e) {
-                            fallback = new ArrayList<>();
+                            Log.e(TAG, "Room cache fallback read error (frames): " + e.getMessage(), e);
                         }
                         final List<Frame> finalFallback = fallback;
                         mainHandler.post(() -> {
@@ -139,13 +139,13 @@ public class ResourceRepository {
         final AtomicBoolean cacheEmitted = new AtomicBoolean(false);
         final AtomicBoolean remoteTerminalCalled = new AtomicBoolean(false);
 
-        // 1. Load cache first on background thread
+        // 1. Load cache first on background thread with proper error logging
         executor.execute(() -> {
-            List<Sticker> cached;
+            List<Sticker> cached = new ArrayList<>();
             try {
                 cached = StickerMapper.toModelList(AppDatabase.getInstance(appContext).stickerDao().getAllStickers());
             } catch (Exception e) {
-                cached = new ArrayList<>();
+                Log.e(TAG, "Room cache read error (stickers): " + e.getMessage(), e);
             }
             final List<Sticker> result = cached;
             if (!result.isEmpty()) {
@@ -187,11 +187,11 @@ public class ResourceRepository {
                 @Override public void onError(@NonNull String message) {
                     if (remoteTerminalCalled.getAndSet(true)) return;
                     executor.execute(() -> {
-                        List<Sticker> fallback;
+                        List<Sticker> fallback = new ArrayList<>();
                         try {
                             fallback = StickerMapper.toModelList(AppDatabase.getInstance(appContext).stickerDao().getAllStickers());
                         } catch (Exception e) {
-                            fallback = new ArrayList<>();
+                            Log.e(TAG, "Room cache fallback read error (stickers): " + e.getMessage(), e);
                         }
                         final List<Sticker> finalFallback = fallback;
                         mainHandler.post(() -> {
@@ -269,11 +269,11 @@ public class ResourceRepository {
             @Override public void onError(@NonNull String message) {
                 if (frameTerminal.getAndSet(true)) return;
                 executor.execute(() -> {
-                    List<Frame> cached;
+                    List<Frame> cached = new ArrayList<>();
                     try {
                         cached = FrameMapper.toModelList(AppDatabase.getInstance(appContext).frameDao().getAllFrames());
                     } catch (Exception e) {
-                        cached = new ArrayList<>();
+                        Log.e(TAG, "Refresh Room fallback read error (frames): " + e.getMessage(), e);
                     }
                     Runnable actionToRun = null;
                     synchronized (state.lock) {
@@ -331,11 +331,11 @@ public class ResourceRepository {
             @Override public void onError(@NonNull String message) {
                 if (stickerTerminal.getAndSet(true)) return;
                 executor.execute(() -> {
-                    List<Sticker> cached;
+                    List<Sticker> cached = new ArrayList<>();
                     try {
                         cached = StickerMapper.toModelList(AppDatabase.getInstance(appContext).stickerDao().getAllStickers());
                     } catch (Exception e) {
-                        cached = new ArrayList<>();
+                        Log.e(TAG, "Refresh Room fallback read error (stickers): " + e.getMessage(), e);
                     }
                     Runnable actionToRun = null;
                     synchronized (state.lock) {
