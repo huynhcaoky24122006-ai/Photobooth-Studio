@@ -40,6 +40,21 @@
         app:layout_constraintTop_toTopOf="parent"
         app:tint="@android:color/white" />
 
+    <!-- Nút chuyển camera trước / sau -->
+    <ImageButton
+        android:id="@+id/btnSwitchCamera"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="12dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Đổi camera"
+        android:padding="8dp"
+        android:src="@drawable/ic_camera_switch"
+        app:layout_constraintStart_toEndOf="@id/btnBack"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="@android:color/white" />
+
     <!-- Chọn thời gian đếm ngược 3s / 5s -->
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/chipGroupCountdown"

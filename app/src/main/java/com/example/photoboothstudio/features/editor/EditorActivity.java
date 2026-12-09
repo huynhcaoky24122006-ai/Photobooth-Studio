@@ -38,11 +38,13 @@ import com.example.photoboothstudio.data.repository.ResourceRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.export.ResultActivity;
 import com.example.photoboothstudio.models.Frame;
+import com.example.photoboothstudio.models.LayoutConfig;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +56,7 @@ import java.util.List;
 public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
+    public static final String EXTRA_LAYOUT_CONFIG = "extra_layout_config";
 
     public enum ResourceFilter {
         ALL, FREE, VIP, OWNED
@@ -72,6 +75,7 @@ public class EditorActivity extends AppCompatActivity {
     private LinearLayout stickerList;
     private LinearLayout filterList;
     private View progressResources;
+    private ImageButton btnDeleteSticker;
     private Chip chipFilterAll, chipFilterFree, chipFilterVip, chipFilterOwned;
 
     private TextView tabFrame;
@@ -81,8 +85,10 @@ public class EditorActivity extends AppCompatActivity {
     private Bitmap sourceBitmap;
     private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
     private ResourceFilter currentResourceFilter = ResourceFilter.ALL;
+    private LayoutConfig layoutConfig;
 
     private User currentUser;
+    private View selectedSticker;
     private int loadingResourceBatches;
 
     private final List<Frame> allFrames = new ArrayList<>();
@@ -105,6 +111,8 @@ public class EditorActivity extends AppCompatActivity {
         initViews();
 
         String imagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
+        layoutConfig = (LayoutConfig) getIntent().getSerializableExtra(EXTRA_LAYOUT_CONFIG);
+
         sourceBitmap = CameraUtils.decodeFile(imagePath);
         if (sourceBitmap == null) {
             Toast.makeText(this, "Không tìm thấy ảnh để chỉnh sửa.", Toast.LENGTH_LONG).show();
@@ -139,6 +147,11 @@ public class EditorActivity extends AppCompatActivity {
         stickerList = findViewById(R.id.stickerList);
         filterList = findViewById(R.id.filterList);
         progressResources = findViewById(R.id.progressResources);
+
+        btnDeleteSticker = findViewById(R.id.btnDeleteSticker);
+        if (btnDeleteSticker != null) {
+            btnDeleteSticker.setOnClickListener(v -> deleteSelectedSticker());
+        }
 
         chipFilterAll = findViewById(R.id.chipFilterAll);
         chipFilterFree = findViewById(R.id.chipFilterFree);
@@ -280,9 +293,6 @@ public class EditorActivity extends AppCompatActivity {
 
     private void setupFrameList() {
         beginResourcesLoading();
-        List<Frame> frames = new ArrayList<>();
-        frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
-
         frameAdapter = new FrameAdapter(
                 displayedFrames,
                 this::applyFrameWithPermission,
@@ -360,7 +370,28 @@ public class EditorActivity extends AppCompatActivity {
         }
     }
 
-    // ================= Sticker =================
+    // ================= Sticker & Xóa Sticker =================
+
+    private void selectSticker(View sticker) {
+        selectedSticker = sticker;
+        if (selectedSticker != null) {
+            selectedSticker.bringToFront();
+            if (btnDeleteSticker != null) {
+                btnDeleteSticker.setVisibility(View.VISIBLE);
+                btnDeleteSticker.setEnabled(true);
+            }
+        }
+    }
+
+    private void deleteSelectedSticker() {
+        if (selectedSticker != null) {
+            stickerLayer.removeView(selectedSticker);
+            selectedSticker = null;
+            if (btnDeleteSticker != null) {
+                btnDeleteSticker.setVisibility(View.GONE);
+            }
+        }
+    }
 
     private void setupStickerList() {
         beginResourcesLoading();
@@ -484,21 +515,9 @@ public class EditorActivity extends AppCompatActivity {
             int resId = resolveDrawable(imageUrl);
             if (resId != 0) sticker.setImageResource(resId);
         }
-        sticker.setOnTouchListener(new StickerTouchListener(sticker));
+        sticker.setOnTouchListener(new StickerTouchListener(sticker, this::selectSticker));
         stickerLayer.addView(sticker);
-    }
-
-    private void addSticker(int drawableRes) {
-        ImageView sticker = new ImageView(this);
-        int size = dp(110);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size);
-        params.gravity = Gravity.CENTER;
-        sticker.setLayoutParams(params);
-        sticker.setImageResource(drawableRes);
-        sticker.setElevation(dp(4));
-        sticker.setContentDescription("Sticker");
-        sticker.setOnTouchListener(new StickerTouchListener(sticker));
-        stickerLayer.addView(sticker);
+        selectSticker(sticker);
     }
 
     private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
@@ -571,7 +590,7 @@ public class EditorActivity extends AppCompatActivity {
         int viewWidth = canvasContainer.getWidth();
         int viewHeight = canvasContainer.getHeight();
         if (viewWidth <= 0 || viewHeight <= 0) {
-            Toast.makeText(this, "Vùng ảnh chưa sẵn sàng, vui lòng thử lại.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Vùng ảnh chưa sẵn sàng, vui lòng thử lại.", Toast.LENGTH_SHORT).show();
             return;
         }
 

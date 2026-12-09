@@ -53,9 +53,8 @@ import java.util.concurrent.Executors;
 
 /**
  * CameraActivity - màn hình chụp ảnh dùng chung cho Guest và Member.
- * Cho phép chọn bố cục, chọn thời gian đếm ngược (3s hoặc 5s) và chụp đủ số ảnh theo bố cục.
- * Có nhận diện khuôn mặt thời gian thực (ML Kit) để vẽ khung và gợi ý căn chỉnh.
- * Gợi ý chỉ mang tính tham khảo, không chặn việc chụp.
+ * Cho phép chọn bố cục, chọn thời gian đếm ngược (3s hoặc 5s), chuyển camera trước/sau,
+ * và chụp đủ số ảnh theo bố cục.
  */
 public class CameraActivity extends AppCompatActivity {
 
@@ -68,6 +67,7 @@ public class CameraActivity extends AppCompatActivity {
     private FaceOverlayView faceOverlay;
     private TextView tvFaceHint;
     private ImageButton btnBack;
+    private ImageButton btnSwitchCamera;
     private FloatingActionButton btnCapture;
     private TextView tvCountdown;
     private RecyclerView rvLayouts;
@@ -84,6 +84,7 @@ public class CameraActivity extends AppCompatActivity {
     private final List<Bitmap> capturedShots = new ArrayList<>();
     private LayoutConfig selectedLayout;
     private boolean capturing;
+    private int currentLensFacing = CameraSelector.LENS_FACING_BACK;
 
     // Thời gian đếm ngược đang chọn (giây); áp dụng cho mọi tấm trong một lượt chụp.
     private int countdownSeconds = COUNTDOWN_SHORT_SECONDS;
@@ -113,6 +114,7 @@ public class CameraActivity extends AppCompatActivity {
         faceOverlay = findViewById(R.id.faceOverlay);
         tvFaceHint = findViewById(R.id.tvFaceHint);
         btnBack = findViewById(R.id.btnBack);
+        btnSwitchCamera = findViewById(R.id.btnSwitchCamera);
         btnCapture = findViewById(R.id.btnCapture);
         tvCountdown = findViewById(R.id.tvCountdown);
         rvLayouts = findViewById(R.id.rvLayouts);
@@ -145,6 +147,13 @@ public class CameraActivity extends AppCompatActivity {
             backParams.topMargin = dp(12) + systemBars.top;
             btnBack.setLayoutParams(backParams);
 
+            if (btnSwitchCamera != null) {
+                ViewGroup.MarginLayoutParams switchParams =
+                        (ViewGroup.MarginLayoutParams) btnSwitchCamera.getLayoutParams();
+                switchParams.topMargin = dp(12) + systemBars.top;
+                btnSwitchCamera.setLayoutParams(switchParams);
+            }
+
             ViewGroup.MarginLayoutParams chipParams =
                     (ViewGroup.MarginLayoutParams) chipGroupCountdown.getLayoutParams();
             chipParams.rightMargin = dp(12) + systemBars.right;
@@ -171,9 +180,6 @@ public class CameraActivity extends AppCompatActivity {
         rvLayouts.setAdapter(adapter);
     }
 
-    /**
-     * Các bố cục cố định dùng trong giai đoạn hiện tại (chưa lấy từ server).
-     */
     private List<LayoutConfig> buildPresetLayouts() {
         List<LayoutConfig> layouts = new ArrayList<>();
         layouts.add(new LayoutConfig("layout_1x1", "1 ô", 1, 1, 1,
@@ -185,7 +191,6 @@ public class CameraActivity extends AppCompatActivity {
         return layouts;
     }
 
-    /** Chọn 3s hoặc 5s. ChipGroup đã bắt buộc luôn có một chip được chọn. */
     private void setupCountdownChips() {
         chipGroupCountdown.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
@@ -200,6 +205,9 @@ public class CameraActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> navigateBack());
+        if (btnSwitchCamera != null) {
+            btnSwitchCamera.setOnClickListener(v -> switchCameraLens());
+        }
         btnCapture.setOnClickListener(v -> startCaptureSequence());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -210,6 +218,26 @@ public class CameraActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void switchCameraLens() {
+        if (capturing || cameraProvider == null) return;
+
+        int nextFacing = (currentLensFacing == CameraSelector.LENS_FACING_BACK)
+                ? CameraSelector.LENS_FACING_FRONT
+                : CameraSelector.LENS_FACING_BACK;
+
+        try {
+            CameraSelector selector = new CameraSelector.Builder().requireLensFacing(nextFacing).build();
+            if (cameraProvider.hasCamera(selector)) {
+                currentLensFacing = nextFacing;
+                bindCameraUseCases();
+            } else {
+                Toast.makeText(this, "Camera này không khả dụng trên thiết bị.", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Không thể chuyển camera: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ================= CameraX =================
@@ -243,7 +271,6 @@ public class CameraActivity extends AppCompatActivity {
                 .setTargetRotation(rotation)
                 .build();
 
-        // Chỉ xử lý khung hình mới nhất, bỏ khung cũ nếu detector chưa kịp.
         imageAnalysis = new ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setTargetRotation(rotation)
@@ -251,7 +278,7 @@ public class CameraActivity extends AppCompatActivity {
         imageAnalysis.setAnalyzer(cameraExecutor, faceAnalyzer);
 
         CameraSelector cameraSelector = new CameraSelector.Builder()
-                .requireLensFacing(CameraSelector.LENS_FACING_BACK)
+                .requireLensFacing(currentLensFacing)
                 .build();
 
         try {
@@ -266,14 +293,12 @@ public class CameraActivity extends AppCompatActivity {
 
     // ================= Nhận diện khuôn mặt =================
 
-    /** Được gọi trên main thread mỗi khi ML Kit phân tích xong một khung hình. */
     private void onFacesDetected(@NonNull List<Rect> faces, int imageWidth, int imageHeight) {
         if (capturing || isFinishing() || isDestroyed()) {
             return;
         }
         FaceOverlayView.Hint hint = faceOverlay.update(faces, imageWidth, imageHeight);
         tvFaceHint.setText(hintText(hint));
-        // Đã căn đẹp thì ẩn gợi ý cho màn hình gọn, chỉ hiện khi cần chỉnh.
         tvFaceHint.setVisibility(hint == FaceOverlayView.Hint.GOOD
                 ? View.INVISIBLE : View.VISIBLE);
     }
@@ -356,7 +381,6 @@ public class CameraActivity extends AppCompatActivity {
                 new ImageCapture.OnImageSavedCallback() {
                     @Override
                     public void onImageSaved(@NonNull ImageCapture.OutputFileResults outputFileResults) {
-                        // Lượt chụp đã bị hủy (người dùng rời màn hình) thì bỏ kết quả đến muộn.
                         if (!capturing) {
                             //noinspection ResultOfMethodCallIgnored
                             outputFile.delete();
@@ -406,6 +430,7 @@ public class CameraActivity extends AppCompatActivity {
 
         Intent intent = new Intent(this, EditorActivity.class);
         intent.putExtra(EditorActivity.EXTRA_IMAGE_PATH, path);
+        intent.putExtra(EditorActivity.EXTRA_LAYOUT_CONFIG, selectedLayout);
         startActivity(intent);
     }
 
@@ -414,10 +439,6 @@ public class CameraActivity extends AppCompatActivity {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
-    /**
-     * Dừng lượt chụp đang chạy: hủy bộ đếm, hủy lịch chụp tấm kế tiếp,
-     * giải phóng ảnh đã chụp và trả giao diện về trạng thái ban đầu.
-     */
     private void cancelCaptureSequence() {
         if (countdownTimer != null) {
             countdownTimer.cancel();
@@ -441,6 +462,10 @@ public class CameraActivity extends AppCompatActivity {
     private void setCaptureUiEnabled(boolean enabled) {
         btnCapture.setEnabled(enabled);
         btnBack.setEnabled(enabled);
+        if (btnSwitchCamera != null) {
+            btnSwitchCamera.setEnabled(enabled);
+            btnSwitchCamera.setAlpha(enabled ? 1f : 0.5f);
+        }
         btnCapture.setAlpha(enabled ? 1f : 0.5f);
         rvLayouts.setAlpha(enabled ? 1f : 0.5f);
 
@@ -449,7 +474,6 @@ public class CameraActivity extends AppCompatActivity {
             chipGroupCountdown.getChildAt(i).setEnabled(enabled);
         }
 
-        // Khi đang chụp: tắt phân tích mặt và ẩn khung/gợi ý để không che ảnh.
         if (faceAnalyzer != null) {
             faceAnalyzer.setEnabled(enabled);
         }
@@ -480,7 +504,6 @@ public class CameraActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
-        // Rời màn hình giữa chừng thì hủy lượt chụp, tránh bộ đếm chạy ngầm và chụp khi không còn hiển thị.
         if (capturing) {
             cancelCaptureSequence();
         }

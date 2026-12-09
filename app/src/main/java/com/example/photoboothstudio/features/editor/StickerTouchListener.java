@@ -9,10 +9,15 @@ import android.view.View;
  */
 public class StickerTouchListener implements View.OnTouchListener {
 
+    public interface OnStickerSelectedListener {
+        void onStickerSelected(View sticker);
+    }
+
     private static final float MIN_SCALE = 0.25f;
     private static final float MAX_SCALE = 4.0f;
 
     private final View target;
+    private final OnStickerSelectedListener listener;
 
     private float lastRawX;
     private float lastRawY;
@@ -24,7 +29,12 @@ public class StickerTouchListener implements View.OnTouchListener {
     private float accumulatedRotation = 0f;
 
     public StickerTouchListener(View target) {
+        this(target, null);
+    }
+
+    public StickerTouchListener(View target, OnStickerSelectedListener listener) {
         this.target = target;
+        this.listener = listener;
     }
 
     @Override
@@ -33,6 +43,9 @@ public class StickerTouchListener implements View.OnTouchListener {
             case MotionEvent.ACTION_DOWN:
                 target.bringToFront();
                 target.setAlpha(0.85f);
+                if (listener != null) {
+                    listener.onStickerSelected(target);
+                }
                 lastRawX = event.getRawX();
                 lastRawY = event.getRawY();
                 lastDistance = 0f;

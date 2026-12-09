@@ -38,6 +38,19 @@
             android:textSize="19sp"
             android:textStyle="bold" />
 
+        <!-- Nút Xóa Sticker (Mặc định ẩn, bật lên khi chọn Sticker) -->
+        <ImageButton
+            android:id="@+id/btnDeleteSticker"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Xóa sticker"
+            android:padding="8dp"
+            android:src="@drawable/ic_delete"
+            android:visibility="gone"
+            app:tint="@color/coral_pink" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDone"
             android:layout_width="wrap_content"
