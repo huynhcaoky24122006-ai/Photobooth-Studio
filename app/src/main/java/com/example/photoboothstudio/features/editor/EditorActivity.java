@@ -285,13 +285,23 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean matchesLayout(String targetLayout, String currentLayoutId) {
-        if (targetLayout == null || targetLayout.trim().isEmpty() || "ALL".equalsIgnoreCase(targetLayout.trim())) {
-            return true;
-        }
         if (currentLayoutId == null || currentLayoutId.trim().isEmpty()) {
             return true;
         }
-        return targetLayout.trim().equalsIgnoreCase(currentLayoutId.trim());
+
+        String curLayout = currentLayoutId.trim();
+        String tgtLayout = targetLayout != null ? targetLayout.trim() : "ALL";
+
+        // Đối với Strip 3: Chỉ cho phép các Khung thiết kế riêng cho Strip 3 (targetLayout = "layout_strip3")
+        if ("layout_strip3".equalsIgnoreCase(curLayout)) {
+            return "layout_strip3".equalsIgnoreCase(tgtLayout);
+        }
+
+        // Đối với các bố cục khác (1x1, 2x2): Cho phép khung dùng chung "ALL" hoặc khung khớp với bố cục hiện tại
+        if ("ALL".equalsIgnoreCase(tgtLayout)) {
+            return true;
+        }
+        return tgtLayout.equalsIgnoreCase(curLayout);
     }
 
     private boolean matchesFilter(boolean isVip, int price, String id, List<String> ownedIds) {
@@ -434,7 +444,7 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
 
-        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay)
+        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay) cho cả 1x1, 2x2 và Strip 3!
         int rows = layoutConfig != null ? Math.max(1, layoutConfig.getRows()) : 1;
         int cols = layoutConfig != null ? Math.max(1, layoutConfig.getColumns()) : 1;
         int frameCount = layoutConfig != null ? Math.max(1, layoutConfig.getFrameCount()) : 1;
