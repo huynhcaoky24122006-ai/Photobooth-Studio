@@ -30,13 +30,13 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.data.repository.ResourceRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.export.ResultActivity;
-import com.example.photoboothstudio.features.shop.FrameShopActivity;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
@@ -385,7 +385,9 @@ public class EditorActivity extends AppCompatActivity {
     private void showResourceLocked(String message) {
         CustomAlertDialog.showConfirm(this, "Chưa mở khóa", message,
                 "Mở Shop", () -> {
-                    Intent intent = new Intent(this, FrameShopActivity.class);
+                    Intent intent = new Intent(this, MainActivity.class);
+                    intent.putExtra(MainActivity.EXTRA_INITIAL_TAB, MainActivity.TAB_SHOP);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     startActivity(intent);
                 });
     }
