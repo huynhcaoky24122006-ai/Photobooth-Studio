@@ -55,6 +55,10 @@ public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
 
+    public enum ResourceFilter {
+        ALL, FREE, VIP, OWNED
+    }
+
     private FrameLayout canvasArea;
     private FrameLayout canvasContainer;
     private FrameLayout stickerLayer;
@@ -64,9 +68,11 @@ public class EditorActivity extends AppCompatActivity {
     private RecyclerView rvFrames;
     private HorizontalScrollView scrollStickers;
     private HorizontalScrollView scrollFilters;
+    private HorizontalScrollView scrollResourceFilters;
     private LinearLayout stickerList;
     private LinearLayout filterList;
     private View progressResources;
+    private Chip chipFilterAll, chipFilterFree, chipFilterVip, chipFilterOwned;
 
     private TextView tabFrame;
     private TextView tabSticker;
@@ -74,9 +80,15 @@ public class EditorActivity extends AppCompatActivity {
 
     private Bitmap sourceBitmap;
     private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
+    private ResourceFilter currentResourceFilter = ResourceFilter.ALL;
 
     private User currentUser;
     private int loadingResourceBatches;
+
+    private final List<Frame> allFrames = new ArrayList<>();
+    private final List<Frame> displayedFrames = new ArrayList<>();
+    private final List<Sticker> allStickers = new ArrayList<>();
+    private FrameAdapter frameAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -106,6 +118,7 @@ public class EditorActivity extends AppCompatActivity {
         setupCanvasSize();
         setupToolbar();
         setupTabs();
+        setupResourceFilters();
         setupFrameList();
         setupStickerList();
         setupFilterList();
@@ -122,9 +135,15 @@ public class EditorActivity extends AppCompatActivity {
         rvFrames = findViewById(R.id.rvFrames);
         scrollStickers = findViewById(R.id.scrollStickers);
         scrollFilters = findViewById(R.id.scrollFilters);
+        scrollResourceFilters = findViewById(R.id.scrollResourceFilters);
         stickerList = findViewById(R.id.stickerList);
         filterList = findViewById(R.id.filterList);
         progressResources = findViewById(R.id.progressResources);
+
+        chipFilterAll = findViewById(R.id.chipFilterAll);
+        chipFilterFree = findViewById(R.id.chipFilterFree);
+        chipFilterVip = findViewById(R.id.chipFilterVip);
+        chipFilterOwned = findViewById(R.id.chipFilterOwned);
 
         tabFrame = findViewById(R.id.tabFrame);
         tabSticker = findViewById(R.id.tabSticker);
@@ -181,6 +200,11 @@ public class EditorActivity extends AppCompatActivity {
         rvFrames.setVisibility(index == 0 ? View.VISIBLE : View.GONE);
         scrollStickers.setVisibility(index == 1 ? View.VISIBLE : View.GONE);
         scrollFilters.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
+        if (index == 2) {
+            scrollResourceFilters.setVisibility(View.GONE);
+        } else {
+            scrollResourceFilters.setVisibility(View.VISIBLE);
+        }
 
         updateTabStyle(tabFrame, index == 0);
         updateTabStyle(tabSticker, index == 1);
@@ -194,6 +218,64 @@ public class EditorActivity extends AppCompatActivity {
         tab.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
     }
 
+    // ================= Bộ lọc tài nguyên (All, Free, VIP, Owned) =================
+
+    private void setupResourceFilters() {
+        chipFilterAll.setOnClickListener(v -> applyResourceFilter(ResourceFilter.ALL));
+        chipFilterFree.setOnClickListener(v -> applyResourceFilter(ResourceFilter.FREE));
+        chipFilterVip.setOnClickListener(v -> applyResourceFilter(ResourceFilter.VIP));
+        chipFilterOwned.setOnClickListener(v -> applyResourceFilter(ResourceFilter.OWNED));
+        chipFilterAll.setChecked(true);
+    }
+
+    private void applyResourceFilter(ResourceFilter filter) {
+        currentResourceFilter = filter;
+        refreshFilteredLists();
+    }
+
+    private void refreshFilteredLists() {
+        // Filter Frames
+        displayedFrames.clear();
+        displayedFrames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
+        List<String> ownedFrames = currentUser != null && currentUser.getUnlockedFrameIds() != null
+                ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+
+        for (Frame f : allFrames) {
+            if ("frame_none".equals(f.getId())) continue;
+            if (matchesFilter(f.isVIP(), f.getPriceInCoins(), f.getId(), ownedFrames)) {
+                displayedFrames.add(f);
+            }
+        }
+        if (frameAdapter != null) {
+            frameAdapter.notifyDataSetChanged();
+        }
+
+        // Filter Stickers
+        List<String> ownedStickers = currentUser != null && currentUser.getUnlockedStickerIds() != null
+                ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+        List<Sticker> filteredStickers = new ArrayList<>();
+        for (Sticker s : allStickers) {
+            if (matchesFilter(s.isVIP(), s.getPriceInCoins(), s.getId(), ownedStickers)) {
+                filteredStickers.add(s);
+            }
+        }
+        populateStickers(filteredStickers);
+    }
+
+    private boolean matchesFilter(boolean isVip, int price, String id, List<String> ownedIds) {
+        switch (currentResourceFilter) {
+            case FREE:
+                return !isVip && price <= 0;
+            case VIP:
+                return isVip;
+            case OWNED:
+                return ownedIds.contains(id);
+            case ALL:
+            default:
+                return true;
+        }
+    }
+
     // ================= Khung ảnh =================
 
     private void setupFrameList() {
@@ -201,31 +283,29 @@ public class EditorActivity extends AppCompatActivity {
         List<Frame> frames = new ArrayList<>();
         frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
 
-        FrameAdapter adapter = new FrameAdapter(
-                frames,
+        frameAdapter = new FrameAdapter(
+                displayedFrames,
                 this::applyFrameWithPermission,
                 frame -> !"frame_none".equals(frame.getId()) && !canUseResource(frame.isVIP(),
                         frame.getPriceInCoins(),
                         currentUser != null && currentUser.getUnlockedFrameIds() != null
                                 ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId()));
         rvFrames.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        rvFrames.setAdapter(adapter);
+        rvFrames.setAdapter(frameAdapter);
 
         ResourceRepository.getInstance(this).getFrames(new ResourceRepository.ResourceCallback<List<Frame>>() {
             @Override public void onCacheLoaded(List<Frame> cachedFrames) {
                 if (isFinishing() || isDestroyed()) return;
-                frames.clear();
-                frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
-                frames.addAll(cachedFrames);
-                adapter.notifyDataSetChanged();
+                allFrames.clear();
+                allFrames.addAll(cachedFrames);
+                refreshFilteredLists();
             }
 
             @Override public void onRemoteUpdated(List<Frame> remoteFrames) {
                 if (isFinishing() || isDestroyed()) return;
-                frames.clear();
-                frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
-                frames.addAll(remoteFrames);
-                adapter.notifyDataSetChanged();
+                allFrames.clear();
+                allFrames.addAll(remoteFrames);
+                refreshFilteredLists();
                 finishResourcesLoading();
             }
 
@@ -236,7 +316,6 @@ public class EditorActivity extends AppCompatActivity {
 
             @Override public void onPersistenceError(String message) {
                 if (isFinishing() || isDestroyed()) return;
-                // KHÔNG gọi finishResourcesLoading() ở đây vì onRemoteUpdated() đã gọi rồi.
             }
 
             @Override public void onError(@NonNull String message) {
@@ -289,12 +368,16 @@ public class EditorActivity extends AppCompatActivity {
         ResourceRepository.getInstance(this).getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
             @Override public void onCacheLoaded(List<Sticker> stickers) {
                 if (isFinishing() || isDestroyed()) return;
-                populateStickers(stickers);
+                allStickers.clear();
+                allStickers.addAll(stickers);
+                refreshFilteredLists();
             }
 
             @Override public void onRemoteUpdated(List<Sticker> stickers) {
                 if (isFinishing() || isDestroyed()) return;
-                populateStickers(stickers);
+                allStickers.clear();
+                allStickers.addAll(stickers);
+                refreshFilteredLists();
                 finishResourcesLoading();
             }
 
@@ -305,7 +388,6 @@ public class EditorActivity extends AppCompatActivity {
 
             @Override public void onPersistenceError(String message) {
                 if (isFinishing() || isDestroyed()) return;
-                // KHÔNG gọi finishResourcesLoading() ở đây vì onRemoteUpdated() đã gọi rồi.
             }
 
             @Override public void onError(@NonNull String message) {
@@ -557,8 +639,7 @@ public class EditorActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 currentUser = user;
                 // Refresh frame list and sticker list UI with updated ownership & VIP state
-                setupFrameList();
-                setupStickerList();
+                refreshFilteredLists();
             }
             @Override public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
