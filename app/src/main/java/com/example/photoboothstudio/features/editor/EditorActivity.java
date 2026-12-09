@@ -29,9 +29,17 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
+import com.example.photoboothstudio.data.remote.FirestoreHelper;
+import com.example.photoboothstudio.data.repository.ResourceRepository;
+import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.export.ResultActivity;
+import com.example.photoboothstudio.features.shop.FrameShopActivity;
 import com.example.photoboothstudio.models.Frame;
+import com.example.photoboothstudio.models.Sticker;
+import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
@@ -46,15 +54,6 @@ import java.util.List;
 public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
-
-    private static final String[] STICKER_NAMES = {
-            "sticker_star",
-            "sticker_heart",
-            "sticker_crown",
-            "sticker_glasses",
-            "sticker_cat_ears",
-            "sticker_mustache"
-    };
 
     private FrameLayout canvasArea;
     private FrameLayout canvasContainer;
@@ -74,6 +73,8 @@ public class EditorActivity extends AppCompatActivity {
 
     private Bitmap sourceBitmap;
     private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
+
+    private User currentUser;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -98,6 +99,8 @@ public class EditorActivity extends AppCompatActivity {
         }
 
         ivPhoto.setImageBitmap(sourceBitmap);
+        loadCurrentUser();
+
         setupCanvasSize();
         setupToolbar();
         setupTabs();
@@ -192,50 +195,117 @@ public class EditorActivity extends AppCompatActivity {
     private void setupFrameList() {
         List<Frame> frames = new ArrayList<>();
         frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
-        frames.add(new Frame("frame_classic", "Cổ điển", "frame_classic", false, 0, "Basic"));
-        frames.add(new Frame("frame_floral", "Hoa", "frame_floral", false, 0, "Cute"));
-        frames.add(new Frame("frame_polaroid", "Polaroid", "frame_polaroid", false, 0, "Basic"));
 
-        FrameAdapter adapter = new FrameAdapter(frames, frame -> {
-            if (TextUtils.isEmpty(frame.getImageUrl())) {
-                ivFrame.setImageDrawable(null);
-                ivFrame.setVisibility(View.GONE);
-                return;
+        FrameAdapter adapter = new FrameAdapter(frames, this::applyFrameWithPermission);
+        rvFrames.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        rvFrames.setAdapter(adapter);
+
+        ResourceRepository.getInstance(this).getFrames(new ResourceRepository.ResourceCallback<List<Frame>>() {
+            @Override public void onSuccess(List<Frame> remoteFrames) {
+                frames.clear();
+                frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
+                frames.addAll(remoteFrames);
+                adapter.notifyDataSetChanged();
             }
+            @Override public void onError(@NonNull String message) {
+                Toast.makeText(EditorActivity.this, "Không tải được khung: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void applyFrameWithPermission(Frame frame) {
+        if ("frame_none".equals(frame.getId()) || TextUtils.isEmpty(frame.getImageUrl())) {
+            ivFrame.setImageDrawable(null);
+            ivFrame.setVisibility(View.GONE);
+            return;
+        }
+        if (!canUseResource(frame.isVIP(),
+                frame.getPriceInCoins(),
+                currentUser != null && currentUser.getUnlockedFrameIds() != null
+                        ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId())) {
+            showResourceLocked("Frame này yêu cầu VIP hoặc mở khóa trong Shop.");
+            return;
+        }
+        applyFrame(frame);
+    }
+
+    private void applyFrame(Frame frame) {
+        if (TextUtils.isEmpty(frame.getImageUrl())) {
+            ivFrame.setImageDrawable(null);
+            ivFrame.setVisibility(View.GONE);
+            return;
+        }
+        if (frame.getImageUrl().startsWith("http://") || frame.getImageUrl().startsWith("https://")) {
+            Glide.with(this).load(frame.getImageUrl()).into(ivFrame);
+            ivFrame.setVisibility(View.VISIBLE);
+        } else {
             int resId = resolveDrawable(frame.getImageUrl());
             if (resId != 0) {
                 ivFrame.setImageResource(resId);
                 ivFrame.setVisibility(View.VISIBLE);
             }
-        });
-
-        rvFrames.setLayoutManager(
-                new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        rvFrames.setAdapter(adapter);
+        }
     }
 
     // ================= Sticker =================
 
     private void setupStickerList() {
-        for (String stickerName : STICKER_NAMES) {
-            int resId = resolveDrawable(stickerName);
-            if (resId == 0) {
-                continue;
+        stickerList.removeAllViews();
+        ResourceRepository.getInstance(this).getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
+            @Override public void onSuccess(List<Sticker> stickers) {
+                for (Sticker sticker : stickers) {
+                    ImageView thumbnail = new ImageView(EditorActivity.this);
+                    int size = dp(62);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+                    params.setMargins(dp(6), 0, dp(6), 0);
+                    thumbnail.setLayoutParams(params);
+                    thumbnail.setPadding(dp(8), dp(8), dp(8), dp(8));
+                    thumbnail.setBackgroundColor(Color.parseColor("#F2F2F2"));
+                    thumbnail.setContentDescription(sticker.getName());
+                    Object model = sticker.getImageUrl();
+                    if (model instanceof String && !((String) model).startsWith("http")) {
+                        int resId = resolveDrawable((String) model);
+                        if (resId != 0) thumbnail.setImageResource(resId);
+                    } else {
+                        Glide.with(EditorActivity.this).load(model).placeholder(R.drawable.ic_frame_none).into(thumbnail);
+                    }
+                    thumbnail.setOnClickListener(v -> addStickerWithPermission(sticker));
+                    stickerList.addView(thumbnail);
+                }
             }
+            @Override public void onError(@NonNull String message) {
+                Toast.makeText(EditorActivity.this, "Không tải được sticker: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
 
-            ImageView thumbnail = new ImageView(this);
-            int size = dp(62);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
-            params.setMargins(dp(6), 0, dp(6), 0);
-            thumbnail.setLayoutParams(params);
-            thumbnail.setPadding(dp(8), dp(8), dp(8), dp(8));
-            thumbnail.setBackgroundColor(Color.parseColor("#F2F2F2"));
-            thumbnail.setImageResource(resId);
-            thumbnail.setContentDescription(stickerName);
-            thumbnail.setOnClickListener(v -> addSticker(resId));
-
-            stickerList.addView(thumbnail);
+    private void addStickerWithPermission(Sticker sticker) {
+        if (!canUseResource(sticker.isVIP(),
+                sticker.getPriceInCoins(),
+                currentUser != null && currentUser.getUnlockedStickerIds() != null
+                        ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId())) {
+            showResourceLocked("Sticker này yêu cầu VIP hoặc mở khóa trong Shop.");
+            return;
         }
+        addSticker(sticker.getImageUrl());
+    }
+
+    private void addSticker(String imageUrl) {
+        ImageView sticker = new ImageView(this);
+        int size = dp(110);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size);
+        params.gravity = Gravity.CENTER;
+        sticker.setLayoutParams(params);
+        sticker.setElevation(dp(4));
+        sticker.setContentDescription("Sticker động");
+        if (imageUrl != null && (imageUrl.startsWith("http://") || imageUrl.startsWith("https://"))) {
+            Glide.with(this).load(imageUrl).into(sticker);
+        } else {
+            int resId = resolveDrawable(imageUrl);
+            if (resId != 0) sticker.setImageResource(resId);
+        }
+        sticker.setOnTouchListener(new StickerTouchListener(sticker));
+        stickerLayer.addView(sticker);
     }
 
     private void addSticker(int drawableRes) {
@@ -248,8 +318,22 @@ public class EditorActivity extends AppCompatActivity {
         sticker.setElevation(dp(4));
         sticker.setContentDescription("Sticker");
         sticker.setOnTouchListener(new StickerTouchListener(sticker));
-
         stickerLayer.addView(sticker);
+    }
+
+    private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
+        if (ownedIds != null && ownedIds.contains(resourceId)) return true;
+        if (priceInCoins <= 0) return true;
+        if (isVipResource) return currentUser != null && currentUser.isVIP();
+        return false;
+    }
+
+    private void showResourceLocked(String message) {
+        CustomAlertDialog.showConfirm(this, "Chưa mở khóa", message,
+                "Mở Shop", () -> {
+                    Intent intent = new Intent(this, FrameShopActivity.class);
+                    startActivity(intent);
+                });
     }
 
     // ================= Bộ lọc =================
@@ -334,5 +418,19 @@ public class EditorActivity extends AppCompatActivity {
             return 0;
         }
         return getResources().getIdentifier(name, "drawable", getPackageName());
+    }
+
+    // ================= Tải người dùng =================
+
+    private void loadCurrentUser() {
+        String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
+        if (uid == null) {
+            currentUser = null;
+            return;
+        }
+        FirestoreHelper.getInstance().getUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
+            @Override public void onSuccess(User user) { currentUser = user; }
+            @Override public void onError(@NonNull String message) { currentUser = null; }
+        });
     }
 }

@@ -52,8 +52,11 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         Context context = holder.itemView.getContext();
 
         holder.tvName.setText(frame.getName());
+        Object model = resolveFrameModel(context, frame.getImageUrl());
         Glide.with(context)
-                .load(resolveDrawable(context, frame.getImageUrl()))
+                .load(model)
+                .placeholder(R.drawable.ic_frame_none)
+                .error(R.drawable.ic_frame_none)
                 .into(holder.imgPreview);
 
         boolean selected = position == selectedPosition;
@@ -81,12 +84,10 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         return frames.size();
     }
 
-    private static int resolveDrawable(Context context, String drawableName) {
-        if (TextUtils.isEmpty(drawableName)) {
-            return R.drawable.ic_frame_none;
-        }
-        int resId = context.getResources()
-                .getIdentifier(drawableName, "drawable", context.getPackageName());
+    private static Object resolveFrameModel(Context context, String imageUrl) {
+        if (TextUtils.isEmpty(imageUrl)) return R.drawable.ic_frame_none;
+        if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) return imageUrl;
+        int resId = context.getResources().getIdentifier(imageUrl, "drawable", context.getPackageName());
         return resId != 0 ? resId : R.drawable.ic_frame_none;
     }
 
