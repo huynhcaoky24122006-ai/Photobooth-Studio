@@ -1,0 +1,8 @@
+// Thêm các dòng dưới đây vào CUỐI functions/index.js hiện tại.
+// Giữ nguyên phần OTP đang có; không xóa các exports sendOtpEmail / verifyAndResetPassword.
+
+const guest = require("./guest");
+const coin = require("./coin");
+const adminOperations = require("./admin");
+
+Object.assign(exports, guest, coin, adminOperations);
