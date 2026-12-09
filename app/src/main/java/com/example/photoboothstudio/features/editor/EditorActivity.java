@@ -5,7 +5,10 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -20,6 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -30,6 +34,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
@@ -52,6 +58,7 @@ import java.util.List;
 /**
  * EditorActivity - chỉnh sửa ảnh sau khi chụp: chọn khung, dán sticker,
  * kéo/xoay/phóng to sticker và áp dụng bộ lọc màu.
+ * Hỗ trợ phủ Frame từng ô ảnh (per-cell overlay) chuẩn 1x1, 2x2 và Strip 3.
  */
 public class EditorActivity extends AppCompatActivity {
 
@@ -352,22 +359,87 @@ public class EditorActivity extends AppCompatActivity {
         applyFrame(frame);
     }
 
+    /**
+     * Tải ảnh Frame PNG và phủ đều từng ô ảnh (per-cell overlay) cho 1x1, 2x2, Strip 3.
+     */
     private void applyFrame(Frame frame) {
-        if (TextUtils.isEmpty(frame.getImageUrl())) {
+        if (frame == null || TextUtils.isEmpty(frame.getImageUrl())) {
             ivFrame.setImageDrawable(null);
             ivFrame.setVisibility(View.GONE);
             return;
         }
+
+        Object model;
         if (frame.getImageUrl().startsWith("http://") || frame.getImageUrl().startsWith("https://")) {
-            Glide.with(this).load(frame.getImageUrl()).into(ivFrame);
-            ivFrame.setVisibility(View.VISIBLE);
+            model = frame.getImageUrl();
         } else {
             int resId = resolveDrawable(frame.getImageUrl());
-            if (resId != 0) {
-                ivFrame.setImageResource(resId);
-                ivFrame.setVisibility(View.VISIBLE);
+            if (resId == 0) {
+                ivFrame.setImageDrawable(null);
+                ivFrame.setVisibility(View.GONE);
+                return;
             }
+            model = resId;
         }
+
+        Glide.with(this)
+                .asBitmap()
+                .load(model)
+                .into(new CustomTarget<Bitmap>() {
+                    @Override
+                    public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+                        if (isFinishing() || isDestroyed()) return;
+                        renderCompositeFrame(resource);
+                    }
+
+                    @Override
+                    public void onLoadCleared(@Nullable Drawable placeholder) {
+                    }
+                });
+    }
+
+    private void renderCompositeFrame(@NonNull Bitmap frameBitmap) {
+        if (sourceBitmap == null) {
+            ivFrame.setImageBitmap(frameBitmap);
+            ivFrame.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        int rows = layoutConfig != null ? Math.max(1, layoutConfig.getRows()) : 1;
+        int cols = layoutConfig != null ? Math.max(1, layoutConfig.getColumns()) : 1;
+        int frameCount = layoutConfig != null ? Math.max(1, layoutConfig.getFrameCount()) : 1;
+
+        if (rows == 1 && cols == 1) {
+            ivFrame.setImageBitmap(frameBitmap);
+            ivFrame.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        int cellSize = 900;
+        int gap = 24;
+        int padding = 24;
+
+        int bitmapW = sourceBitmap.getWidth();
+        int bitmapH = sourceBitmap.getHeight();
+
+        Bitmap composite = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(composite);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        RectF cellRect = new RectF();
+
+        for (int i = 0; i < frameCount; i++) {
+            int row = i / cols;
+            int col = i % cols;
+
+            int left = gap + col * (cellSize + gap);
+            int top = padding + row * (cellSize + gap);
+
+            cellRect.set(left, top, left + cellSize, top + cellSize);
+            canvas.drawBitmap(frameBitmap, null, cellRect, paint);
+        }
+
+        ivFrame.setImageBitmap(composite);
+        ivFrame.setVisibility(View.VISIBLE);
     }
 
     // ================= Sticker & Xóa Sticker =================
