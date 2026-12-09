@@ -8,6 +8,7 @@ import android.widget.TextView;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -20,15 +21,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
+    public enum Filter { ALL, FRAMES, STICKERS }
+
     public interface PurchaseListener {
         void onBuyFrame(@NonNull Frame frame);
         void onBuySticker(@NonNull Sticker sticker);
     }
 
     private final List<Object> items = new ArrayList<>();
+    private final List<Frame> allFrames = new ArrayList<>();
+    private final List<Sticker> allStickers = new ArrayList<>();
     private final PurchaseListener listener;
     private final List<String> unlockedFrames;
     private final List<String> unlockedStickers;
+    private Filter currentFilter = Filter.ALL;
 
     public ShopAdapter(@NonNull List<String> unlockedFrames,
                        @NonNull List<String> unlockedStickers,
@@ -39,10 +45,11 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
     }
 
     public void setResources(@NonNull List<Frame> frames, @NonNull List<Sticker> stickers) {
-        items.clear();
-        items.addAll(frames);
-        items.addAll(stickers);
-        notifyDataSetChanged();
+        allFrames.clear();
+        allFrames.addAll(frames);
+        allStickers.clear();
+        allStickers.addAll(stickers);
+        applyFilter();
     }
 
     public void setOwned(@NonNull List<String> frames, @NonNull List<String> stickers) {
@@ -50,6 +57,22 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         unlockedFrames.addAll(frames);
         unlockedStickers.clear();
         unlockedStickers.addAll(stickers);
+        notifyDataSetChanged();
+    }
+
+    public void setFilter(@NonNull Filter filter) {
+        currentFilter = filter;
+        applyFilter();
+    }
+
+    private void applyFilter() {
+        items.clear();
+        if (currentFilter == Filter.ALL || currentFilter == Filter.FRAMES) {
+            items.addAll(allFrames);
+        }
+        if (currentFilter == Filter.ALL || currentFilter == Filter.STICKERS) {
+            items.addAll(allStickers);
+        }
         notifyDataSetChanged();
     }
 
@@ -65,7 +88,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         if (item instanceof Frame) {
             Frame frame = (Frame) item;
             holder.tvName.setText(frame.getName());
-            holder.tvType.setText("FRAME" + (frame.isVIP() ? " - VIP" : ""));
+            holder.tvType.setText("Khung ảnh");
             holder.tvPrice.setText(frame.getPriceInCoins() + " Xu");
             Glide.with(holder.itemView)
                     .load(resolveImageModel(holder.itemView, frame.getImageUrl()))
@@ -73,13 +96,18 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
             boolean owned = unlockedFrames.contains(frame.getId());
+            holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
+            holder.tvOwnedBadge.setVisibility(owned ? View.VISIBLE : View.GONE);
             holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua");
+            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua ngay");
+            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
+                            : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
             holder.btnBuy.setOnClickListener(v -> listener.onBuyFrame(frame));
         } else {
             Sticker sticker = (Sticker) item;
             holder.tvName.setText(sticker.getName());
-            holder.tvType.setText("STICKER" + (sticker.isVIP() ? " - VIP" : ""));
+            holder.tvType.setText("Sticker");
             holder.tvPrice.setText(sticker.getPriceInCoins() + " Xu");
             Glide.with(holder.itemView)
                     .load(resolveImageModel(holder.itemView, sticker.getImageUrl()))
@@ -87,8 +115,13 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
             boolean owned = unlockedStickers.contains(sticker.getId());
+            holder.tvVipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
+            holder.tvOwnedBadge.setVisibility(owned ? View.VISIBLE : View.GONE);
             holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua");
+            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua ngay");
+            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
+                            : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
             holder.btnBuy.setOnClickListener(v -> listener.onBuySticker(sticker));
         }
     }
@@ -104,7 +137,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         ImageView ivResource;
-        TextView tvName, tvType, tvPrice;
+        TextView tvName, tvType, tvPrice, tvVipBadge, tvOwnedBadge;
         MaterialButton btnBuy;
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -112,6 +145,8 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             tvName = itemView.findViewById(R.id.tvName);
             tvType = itemView.findViewById(R.id.tvType);
             tvPrice = itemView.findViewById(R.id.tvPrice);
+            tvVipBadge = itemView.findViewById(R.id.tvVipBadge);
+            tvOwnedBadge = itemView.findViewById(R.id.tvOwnedBadge);
             btnBuy = itemView.findViewById(R.id.btnBuy);
         }
     }

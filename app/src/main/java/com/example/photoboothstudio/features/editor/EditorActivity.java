@@ -66,6 +66,7 @@ public class EditorActivity extends AppCompatActivity {
     private HorizontalScrollView scrollFilters;
     private LinearLayout stickerList;
     private LinearLayout filterList;
+    private View progressResources;
 
     private TextView tabFrame;
     private TextView tabSticker;
@@ -75,6 +76,7 @@ public class EditorActivity extends AppCompatActivity {
     private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
 
     private User currentUser;
+    private int loadingResourceBatches;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,6 +124,7 @@ public class EditorActivity extends AppCompatActivity {
         scrollFilters = findViewById(R.id.scrollFilters);
         stickerList = findViewById(R.id.stickerList);
         filterList = findViewById(R.id.filterList);
+        progressResources = findViewById(R.id.progressResources);
 
         tabFrame = findViewById(R.id.tabFrame);
         tabSticker = findViewById(R.id.tabSticker);
@@ -185,6 +188,7 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void updateTabStyle(TextView tab, boolean selected) {
+        tab.setBackgroundResource(selected ? R.drawable.bg_editor_tab_selected : R.drawable.bg_editor_tab_unselected);
         tab.setTextColor(ContextCompat.getColor(this,
                 selected ? R.color.coral_pink : R.color.gray_dark));
         tab.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
@@ -193,10 +197,17 @@ public class EditorActivity extends AppCompatActivity {
     // ================= Khung ảnh =================
 
     private void setupFrameList() {
+        beginResourcesLoading();
         List<Frame> frames = new ArrayList<>();
         frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
 
-        FrameAdapter adapter = new FrameAdapter(frames, this::applyFrameWithPermission);
+        FrameAdapter adapter = new FrameAdapter(
+                frames,
+                this::applyFrameWithPermission,
+                frame -> !"frame_none".equals(frame.getId()) && !canUseResource(frame.isVIP(),
+                        frame.getPriceInCoins(),
+                        currentUser != null && currentUser.getUnlockedFrameIds() != null
+                                ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId()));
         rvFrames.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         rvFrames.setAdapter(adapter);
 
@@ -206,8 +217,10 @@ public class EditorActivity extends AppCompatActivity {
                 frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
                 frames.addAll(remoteFrames);
                 adapter.notifyDataSetChanged();
+                finishResourcesLoading();
             }
             @Override public void onError(@NonNull String message) {
+                finishResourcesLoading();
                 Toast.makeText(EditorActivity.this, "Không tải được khung: " + message, Toast.LENGTH_SHORT).show();
             }
         });
@@ -250,18 +263,54 @@ public class EditorActivity extends AppCompatActivity {
     // ================= Sticker =================
 
     private void setupStickerList() {
+        beginResourcesLoading();
         stickerList.removeAllViews();
         ResourceRepository.getInstance(this).getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
             @Override public void onSuccess(List<Sticker> stickers) {
                 for (Sticker sticker : stickers) {
-                    ImageView thumbnail = new ImageView(EditorActivity.this);
-                    int size = dp(62);
+                    FrameLayout thumbnailRoot = new FrameLayout(EditorActivity.this);
+                    int size = dp(70);
                     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
                     params.setMargins(dp(6), 0, dp(6), 0);
-                    thumbnail.setLayoutParams(params);
+                    thumbnailRoot.setLayoutParams(params);
+
+                    ImageView thumbnail = new ImageView(EditorActivity.this);
+                    FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT);
+                    thumbnail.setLayoutParams(imageParams);
                     thumbnail.setPadding(dp(8), dp(8), dp(8), dp(8));
                     thumbnail.setBackgroundColor(Color.parseColor("#F2F2F2"));
                     thumbnail.setContentDescription(sticker.getName());
+
+                    TextView vipBadge = new TextView(EditorActivity.this);
+                    FrameLayout.LayoutParams vipParams = new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.TOP | Gravity.START);
+                    vipParams.setMargins(dp(4), dp(4), 0, 0);
+                    vipBadge.setLayoutParams(vipParams);
+                    vipBadge.setText("VIP");
+                    vipBadge.setTextSize(10);
+                    vipBadge.setTypeface(null, Typeface.BOLD);
+                    vipBadge.setTextColor(ContextCompat.getColor(EditorActivity.this, R.color.vip_gold));
+                    vipBadge.setBackgroundResource(R.drawable.bg_badge_role);
+                    vipBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
+                    vipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
+
+                    ImageView ivLock = new ImageView(EditorActivity.this);
+                    FrameLayout.LayoutParams lockParams = new FrameLayout.LayoutParams(
+                            dp(16), dp(16), Gravity.TOP | Gravity.END);
+                    lockParams.setMargins(0, dp(4), dp(4), 0);
+                    ivLock.setLayoutParams(lockParams);
+                    ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+                    ivLock.setColorFilter(ContextCompat.getColor(EditorActivity.this, R.color.deep_teal));
+                    boolean locked = !canUseResource(sticker.isVIP(),
+                            sticker.getPriceInCoins(),
+                            currentUser != null && currentUser.getUnlockedStickerIds() != null
+                                    ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId());
+                    ivLock.setVisibility(locked ? View.VISIBLE : View.GONE);
+
                     Object model = sticker.getImageUrl();
                     if (model instanceof String && !((String) model).startsWith("http")) {
                         int resId = resolveDrawable((String) model);
@@ -269,11 +318,16 @@ public class EditorActivity extends AppCompatActivity {
                     } else {
                         Glide.with(EditorActivity.this).load(model).placeholder(R.drawable.ic_frame_none).into(thumbnail);
                     }
-                    thumbnail.setOnClickListener(v -> addStickerWithPermission(sticker));
-                    stickerList.addView(thumbnail);
+                    thumbnailRoot.addView(thumbnail);
+                    thumbnailRoot.addView(vipBadge);
+                    thumbnailRoot.addView(ivLock);
+                    thumbnailRoot.setOnClickListener(v -> addStickerWithPermission(sticker));
+                    stickerList.addView(thumbnailRoot);
                 }
+                finishResourcesLoading();
             }
             @Override public void onError(@NonNull String message) {
+                finishResourcesLoading();
                 Toast.makeText(EditorActivity.this, "Không tải được sticker: " + message, Toast.LENGTH_SHORT).show();
             }
         });
@@ -411,6 +465,20 @@ public class EditorActivity extends AppCompatActivity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void beginResourcesLoading() {
+        loadingResourceBatches++;
+        if (progressResources != null) {
+            progressResources.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void finishResourcesLoading() {
+        loadingResourceBatches = Math.max(0, loadingResourceBatches - 1);
+        if (progressResources != null && loadingResourceBatches == 0) {
+            progressResources.setVisibility(View.GONE);
+        }
     }
 
     private int resolveDrawable(String name) {

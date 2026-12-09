@@ -11,11 +11,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.repository.AuthRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.dialogs.LoadingDialog;
-import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.User;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
@@ -92,7 +92,7 @@ public class MemberLoginActivity extends AppCompatActivity {
                 LoadingDialog.dismiss();
                 btnLogin.setEnabled(true);
 
-                Intent intent = new Intent(MemberLoginActivity.this, ProfileActivity.class);
+                Intent intent = new Intent(MemberLoginActivity.this, MainActivity.class);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(intent);
                 finish();

@@ -1,15 +1,21 @@
 package com.example.photoboothstudio.features.shop;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.photoboothstudio.R;
@@ -17,10 +23,14 @@ import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.data.repository.ResourceRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
+import com.example.photoboothstudio.features.camera.CameraActivity;
+import com.example.photoboothstudio.features.member.GalleryActivity;
+import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CoinManager;
+import com.google.android.material.chip.Chip;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +40,9 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
     private ProgressBar progressLoading;
     private RecyclerView rvShop;
     private ShopAdapter adapter;
+    private Chip chipAll;
+    private Chip chipFrames;
+    private Chip chipStickers;
     private ResourceRepository resourceRepository;
     private CoinManager coinManager;
     private User currentUser;
@@ -40,20 +53,80 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_shop);
 
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
+
+            LinearLayout bottomNav = findViewById(R.id.bottomNavigation);
+            if (bottomNav != null) {
+                bottomNav.setPadding(0, 0, 0, systemBars.bottom);
+            }
+            return insets;
+        });
+
         tvCoins = findViewById(R.id.tvCoins);
         tvMessage = findViewById(R.id.tvMessage);
         progressLoading = findViewById(R.id.progressLoading);
         rvShop = findViewById(R.id.rvShop);
+        chipAll = findViewById(R.id.chipAll);
+        chipFrames = findViewById(R.id.chipFrames);
+        chipStickers = findViewById(R.id.chipStickers);
         ImageButton btnBack = findViewById(R.id.btnBack);
         btnBack.setOnClickListener(v -> finish());
 
-        rvShop.setLayoutManager(new LinearLayoutManager(this));
+        rvShop.setLayoutManager(new GridLayoutManager(this, 2));
         adapter = new ShopAdapter(new ArrayList<>(), new ArrayList<>(), this);
         rvShop.setAdapter(adapter);
+        setupFilters();
+        setupBottomNavigation();
 
         resourceRepository = ResourceRepository.getInstance(this);
         coinManager = CoinManager.getInstance();
         loadShop();
+    }
+
+    private void setupBottomNavigation() {
+        LinearLayout btnNavProfile = findViewById(R.id.btnNavProfile);
+        LinearLayout btnNavCamera = findViewById(R.id.btnNavCamera);
+        LinearLayout btnNavGallery = findViewById(R.id.btnNavGallery);
+        LinearLayout btnNavShop = findViewById(R.id.btnNavShop);
+
+        if (btnNavProfile != null) {
+            btnNavProfile.setOnClickListener(v -> {
+                Intent intent = new Intent(FrameShopActivity.this, ProfileActivity.class);
+                startActivity(intent);
+                finish();
+            });
+        }
+
+        if (btnNavCamera != null) {
+            btnNavCamera.setOnClickListener(v -> {
+                Intent intent = new Intent(FrameShopActivity.this, CameraActivity.class);
+                startActivity(intent);
+            });
+        }
+
+        if (btnNavGallery != null) {
+            btnNavGallery.setOnClickListener(v -> {
+                Intent intent = new Intent(FrameShopActivity.this, GalleryActivity.class);
+                startActivity(intent);
+                finish();
+            });
+        }
+
+        if (btnNavShop != null) {
+            btnNavShop.setOnClickListener(v -> {
+                Toast.makeText(this, "Bạn đang ở Cửa hàng", Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+
+    private void setupFilters() {
+        chipAll.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.ALL));
+        chipFrames.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.FRAMES));
+        chipStickers.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.STICKERS));
+        chipAll.setChecked(true);
+        adapter.setFilter(ShopAdapter.Filter.ALL);
     }
 
     private void loadShop() {

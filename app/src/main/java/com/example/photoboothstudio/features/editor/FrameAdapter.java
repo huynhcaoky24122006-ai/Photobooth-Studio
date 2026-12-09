@@ -29,13 +29,21 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         void onFrameSelected(Frame frame);
     }
 
+    public interface LockEvaluator {
+        boolean isLocked(@NonNull Frame frame);
+    }
+
     private final List<Frame> frames;
     private final OnFrameSelectedListener listener;
+    private final LockEvaluator lockEvaluator;
     private int selectedPosition;
 
-    public FrameAdapter(List<Frame> frames, OnFrameSelectedListener listener) {
+    public FrameAdapter(List<Frame> frames,
+                        OnFrameSelectedListener listener,
+                        @NonNull LockEvaluator lockEvaluator) {
         this.frames = frames;
         this.listener = listener;
+        this.lockEvaluator = lockEvaluator;
     }
 
     @NonNull
@@ -58,6 +66,8 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
                 .placeholder(R.drawable.ic_frame_none)
                 .error(R.drawable.ic_frame_none)
                 .into(holder.imgPreview);
+        holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
+        holder.ivLock.setVisibility(lockEvaluator.isLocked(frame) ? View.VISIBLE : View.GONE);
 
         boolean selected = position == selectedPosition;
         holder.card.setStrokeWidth(dp(context, selected ? 3 : 1));
@@ -98,13 +108,17 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
     static class FrameViewHolder extends RecyclerView.ViewHolder {
         final MaterialCardView card;
         final ImageView imgPreview;
+        final ImageView ivLock;
         final TextView tvName;
+        final TextView tvVipBadge;
 
         FrameViewHolder(@NonNull View itemView) {
             super(itemView);
             card = itemView.findViewById(R.id.cardFrame);
             imgPreview = itemView.findViewById(R.id.imgFrame);
+            ivLock = itemView.findViewById(R.id.ivLock);
             tvName = itemView.findViewById(R.id.tvFrameName);
+            tvVipBadge = itemView.findViewById(R.id.tvVipBadge);
         }
     }
 }
