@@ -50,7 +50,6 @@ import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +57,7 @@ import java.util.List;
 /**
  * EditorActivity - chỉnh sửa ảnh sau khi chụp: chọn khung, dán sticker,
  * kéo/xoay/phóng to sticker và áp dụng bộ lọc màu.
- * Hỗ trợ phủ Frame từng ô ảnh (per-cell overlay) chuẩn 1x1, 2x2 và Strip 3.
+ * Hỗ trợ phủ Frame từng ô ảnh (per-cell overlay) cho "ALL" và trùm toàn canvas cho Frame riêng.
  */
 public class EditorActivity extends AppCompatActivity {
 
@@ -96,6 +95,7 @@ public class EditorActivity extends AppCompatActivity {
 
     private User currentUser;
     private View selectedSticker;
+    private Frame currentSelectedFrame;
     private int loadingResourceBatches;
 
     private final List<Frame> allFrames = new ArrayList<>();
@@ -254,15 +254,17 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void refreshFilteredLists() {
-        // Filter Frames
+        // Filter Frames by Access Permission & Matching Layout
         displayedFrames.clear();
         displayedFrames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
         List<String> ownedFrames = currentUser != null && currentUser.getUnlockedFrameIds() != null
                 ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+        String currentLayoutId = layoutConfig != null ? layoutConfig.getId() : "layout_1x1";
 
         for (Frame f : allFrames) {
             if ("frame_none".equals(f.getId())) continue;
-            if (matchesFilter(f.isVIP(), f.getPriceInCoins(), f.getId(), ownedFrames)) {
+            if (matchesFilter(f.isVIP(), f.getPriceInCoins(), f.getId(), ownedFrames)
+                    && matchesLayout(f.getTargetLayout(), currentLayoutId)) {
                 displayedFrames.add(f);
             }
         }
@@ -280,6 +282,16 @@ public class EditorActivity extends AppCompatActivity {
             }
         }
         populateStickers(filteredStickers);
+    }
+
+    private boolean matchesLayout(String targetLayout, String currentLayoutId) {
+        if (targetLayout == null || targetLayout.trim().isEmpty() || "ALL".equalsIgnoreCase(targetLayout.trim())) {
+            return true;
+        }
+        if (currentLayoutId == null || currentLayoutId.trim().isEmpty()) {
+            return true;
+        }
+        return targetLayout.trim().equalsIgnoreCase(currentLayoutId.trim());
     }
 
     private boolean matchesFilter(boolean isVip, int price, String id, List<String> ownedIds) {
@@ -345,6 +357,7 @@ public class EditorActivity extends AppCompatActivity {
 
     private void applyFrameWithPermission(Frame frame) {
         if ("frame_none".equals(frame.getId()) || TextUtils.isEmpty(frame.getImageUrl())) {
+            currentSelectedFrame = null;
             ivFrame.setImageDrawable(null);
             ivFrame.setVisibility(View.GONE);
             return;
@@ -359,10 +372,8 @@ public class EditorActivity extends AppCompatActivity {
         applyFrame(frame);
     }
 
-    /**
-     * Tải ảnh Frame PNG và phủ đều từng ô ảnh (per-cell overlay) cho 1x1, 2x2, Strip 3.
-     */
     private void applyFrame(Frame frame) {
+        currentSelectedFrame = frame;
         if (frame == null || TextUtils.isEmpty(frame.getImageUrl())) {
             ivFrame.setImageDrawable(null);
             ivFrame.setVisibility(View.GONE);
@@ -405,6 +416,25 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
 
+        int bitmapW = sourceBitmap.getWidth();
+        int bitmapH = sourceBitmap.getHeight();
+
+        String targetLayout = currentSelectedFrame != null ? currentSelectedFrame.getTargetLayout() : "ALL";
+
+        // Nếu là khung dành riêng cho bố cục cụ thể (layout_strip3, layout_2x2, layout_1x1): phủ trùm toàn bộ canvas!
+        if (!"ALL".equalsIgnoreCase(targetLayout)) {
+            Bitmap fullOverlay = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(fullOverlay);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            RectF fullRect = new RectF(0, 0, bitmapW, bitmapH);
+            canvas.drawBitmap(frameBitmap, null, fullRect, paint);
+
+            ivFrame.setImageBitmap(fullOverlay);
+            ivFrame.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay)
         int rows = layoutConfig != null ? Math.max(1, layoutConfig.getRows()) : 1;
         int cols = layoutConfig != null ? Math.max(1, layoutConfig.getColumns()) : 1;
         int frameCount = layoutConfig != null ? Math.max(1, layoutConfig.getFrameCount()) : 1;
@@ -418,9 +448,6 @@ public class EditorActivity extends AppCompatActivity {
         int cellSize = 900;
         int gap = 24;
         int padding = 24;
-
-        int bitmapW = sourceBitmap.getWidth();
-        int bitmapH = sourceBitmap.getHeight();
 
         Bitmap composite = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(composite);
