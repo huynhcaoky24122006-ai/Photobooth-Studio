@@ -52,6 +52,7 @@ public class ResourceRepository {
     }
 
     public void getFrames(@NonNull ResourceCallback<List<Frame>> callback) {
+        // 1. Emit cache first if available
         executor.execute(() -> {
             List<Frame> cached;
             try {
@@ -60,11 +61,12 @@ public class ResourceRepository {
                 cached = new ArrayList<>();
             }
             final List<Frame> result = cached;
-            mainHandler.post(() -> {
-                if (!result.isEmpty()) callback.onSuccess(result);
-            });
+            if (!result.isEmpty()) {
+                mainHandler.post(() -> callback.onSuccess(result));
+            }
         });
 
+        // 2. Fetch remote and update cache
         firestore.getAllFrames(new FirestoreHelper.FirestoreCallback<List<Frame>>() {
             @Override public void onSuccess(List<Frame> frames) {
                 final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
@@ -89,8 +91,9 @@ public class ResourceRepository {
                     }
                     final List<Frame> fallback = cached;
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty()) callback.onError(message);
-                        else callback.onSuccess(fallback);
+                        if (fallback.isEmpty()) {
+                            callback.onError(message);
+                        }
                     });
                 });
             }
@@ -98,6 +101,7 @@ public class ResourceRepository {
     }
 
     public void getStickers(@NonNull ResourceCallback<List<Sticker>> callback) {
+        // 1. Emit cache first if available
         executor.execute(() -> {
             List<Sticker> cached;
             try {
@@ -106,11 +110,12 @@ public class ResourceRepository {
                 cached = new ArrayList<>();
             }
             final List<Sticker> result = cached;
-            mainHandler.post(() -> {
-                if (!result.isEmpty()) callback.onSuccess(result);
-            });
+            if (!result.isEmpty()) {
+                mainHandler.post(() -> callback.onSuccess(result));
+            }
         });
 
+        // 2. Fetch remote and update cache
         firestore.getAllStickers(new FirestoreHelper.FirestoreCallback<List<Sticker>>() {
             @Override public void onSuccess(List<Sticker> stickers) {
                 final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
@@ -135,23 +140,61 @@ public class ResourceRepository {
                     }
                     final List<Sticker> fallback = cached;
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty()) callback.onError(message);
-                        else callback.onSuccess(fallback);
+                        if (fallback.isEmpty()) {
+                            callback.onError(message);
+                        }
                     });
                 });
             }
         });
     }
 
+    @SuppressWarnings("unchecked")
     public void refreshResources(@NonNull ResourcesCallback callback) {
+        final List<Frame>[] framesHolder = new List[1];
+        final List<Sticker>[] stickersHolder = new List[1];
+        final boolean[] framesDone = {false};
+        final boolean[] stickersDone = {false};
+        final boolean[] hasError = {false};
+
         getFrames(new ResourceCallback<List<Frame>>() {
             @Override public void onSuccess(List<Frame> frames) {
-                getStickers(new ResourceCallback<List<Sticker>>() {
-                    @Override public void onSuccess(List<Sticker> stickers) { callback.onSuccess(frames, stickers); }
-                    @Override public void onError(@NonNull String message) { callback.onError(message); }
-                });
+                synchronized (framesHolder) {
+                    framesHolder[0] = frames;
+                    framesDone[0] = true;
+                    if (stickersDone[0] && !hasError[0]) {
+                        callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                    }
+                }
             }
-            @Override public void onError(@NonNull String message) { callback.onError(message); }
+            @Override public void onError(@NonNull String message) {
+                synchronized (framesHolder) {
+                    if (!hasError[0]) {
+                        hasError[0] = true;
+                        callback.onError(message);
+                    }
+                }
+            }
+        });
+
+        getStickers(new ResourceCallback<List<Sticker>>() {
+            @Override public void onSuccess(List<Sticker> stickers) {
+                synchronized (stickersHolder) {
+                    stickersHolder[0] = stickers;
+                    stickersDone[0] = true;
+                    if (framesDone[0] && !hasError[0]) {
+                        callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                    }
+                }
+            }
+            @Override public void onError(@NonNull String message) {
+                synchronized (stickersHolder) {
+                    if (!hasError[0]) {
+                        hasError[0] = true;
+                        callback.onError(message);
+                    }
+                }
+            }
         });
     }
 }
