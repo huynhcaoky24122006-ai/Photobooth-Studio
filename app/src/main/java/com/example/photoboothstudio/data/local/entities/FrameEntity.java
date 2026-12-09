@@ -1,6 +1,7 @@
 package com.example.photoboothstudio.data.local.entities;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
@@ -25,6 +26,7 @@ public class FrameEntity {
     private String category;
 
     @NonNull
+    @ColumnInfo(name = "targetLayout", defaultValue = "'ALL'")
     private String targetLayout = "ALL";
 
     public FrameEntity(@NonNull String id, String name, String imageUrl,

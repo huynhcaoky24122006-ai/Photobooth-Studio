@@ -28,20 +28,38 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         void onBuySticker(@NonNull Sticker sticker);
     }
 
+    public interface DetailsListener {
+        void onViewFrameDetails(@NonNull Frame frame);
+        void onViewStickerDetails(@NonNull Sticker sticker);
+    }
+
     private final List<Object> items = new ArrayList<>();
     private final List<Frame> allFrames = new ArrayList<>();
     private final List<Sticker> allStickers = new ArrayList<>();
     private final PurchaseListener listener;
+    private DetailsListener detailsListener;
     private final List<String> unlockedFrames;
     private final List<String> unlockedStickers;
     private Filter currentFilter = Filter.ALL;
 
     public ShopAdapter(@NonNull List<String> unlockedFrames,
                        @NonNull List<String> unlockedStickers,
-                       @NonNull PurchaseListener listener) {
+                       @NonNull PurchaseListener listener,
+                       DetailsListener detailsListener) {
         this.unlockedFrames = unlockedFrames;
         this.unlockedStickers = unlockedStickers;
         this.listener = listener;
+        this.detailsListener = detailsListener;
+    }
+
+    public ShopAdapter(@NonNull List<String> unlockedFrames,
+                       @NonNull List<String> unlockedStickers,
+                       @NonNull PurchaseListener listener) {
+        this(unlockedFrames, unlockedStickers, listener, null);
+    }
+
+    public void setDetailsListener(DetailsListener detailsListener) {
+        this.detailsListener = detailsListener;
     }
 
     public void setResources(@NonNull List<Frame> frames, @NonNull List<Sticker> stickers) {
@@ -116,6 +134,12 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                     owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
                             : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
+
+            holder.itemView.setOnClickListener(v -> {
+                if (detailsListener != null) {
+                    detailsListener.onViewFrameDetails(frame);
+                }
+            });
             holder.btnBuy.setOnClickListener(v -> listener.onBuyFrame(frame));
         } else {
             Sticker sticker = (Sticker) item;
@@ -135,6 +159,12 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                     owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
                             : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
+
+            holder.itemView.setOnClickListener(v -> {
+                if (detailsListener != null) {
+                    detailsListener.onViewStickerDetails(sticker);
+                }
+            });
             holder.btnBuy.setOnClickListener(v -> listener.onBuySticker(sticker));
         }
     }

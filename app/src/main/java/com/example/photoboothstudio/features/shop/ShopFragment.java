@@ -23,11 +23,12 @@ import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CoinManager;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListener {
+public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListener, ShopAdapter.DetailsListener {
 
     private TextView tvCoins, tvMessage;
     private ProgressBar progressLoading;
@@ -59,7 +60,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
         chipStickers = view.findViewById(R.id.chipStickers);
 
         rvShop.setLayoutManager(new GridLayoutManager(requireContext(), 2));
-        adapter = new ShopAdapter(new ArrayList<>(), new ArrayList<>(), this);
+        adapter = new ShopAdapter(new ArrayList<>(), new ArrayList<>(), this, this);
         rvShop.setAdapter(adapter);
         setupFilters();
 
@@ -69,9 +70,19 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     }
 
     private void setupFilters() {
-        chipAll.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.ALL));
-        chipFrames.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.FRAMES));
-        chipStickers.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.STICKERS));
+        ChipGroup chipGroupFilters = getView() != null ? getView().findViewById(R.id.chipGroupFilters) : null;
+        if (chipGroupFilters != null) {
+            chipGroupFilters.setSelectionRequired(true);
+            chipGroupFilters.setOnCheckedChangeListener((group, checkedId) -> {
+                if (checkedId == R.id.chipAll) {
+                    adapter.setFilter(ShopAdapter.Filter.ALL);
+                } else if (checkedId == R.id.chipFrames) {
+                    adapter.setFilter(ShopAdapter.Filter.FRAMES);
+                } else if (checkedId == R.id.chipStickers) {
+                    adapter.setFilter(ShopAdapter.Filter.STICKERS);
+                }
+            });
+        }
         chipAll.setChecked(true);
         adapter.setFilter(ShopAdapter.Filter.ALL);
     }
@@ -137,6 +148,42 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
 
     private void refreshAfterPurchase() {
         loadShop();
+    }
+
+    @Override
+    public void onViewFrameDetails(@NonNull Frame frame) {
+        if (currentUser == null || !isAdded()) return;
+        boolean owned = currentUser.getUnlockedFrameIds() != null && currentUser.getUnlockedFrameIds().contains(frame.getId());
+        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceFrame(frame, owned);
+        bottomSheet.setOnBuyClickListener(new ResourceDetailBottomSheet.OnBuyClickListener() {
+            @Override
+            public void onBuyFrame(@NonNull Frame f) {
+                ShopFragment.this.onBuyFrame(f);
+            }
+
+            @Override
+            public void onBuySticker(@NonNull Sticker s) {
+            }
+        });
+        bottomSheet.show(getChildFragmentManager(), "ResourceDetailBottomSheet");
+    }
+
+    @Override
+    public void onViewStickerDetails(@NonNull Sticker sticker) {
+        if (currentUser == null || !isAdded()) return;
+        boolean owned = currentUser.getUnlockedStickerIds() != null && currentUser.getUnlockedStickerIds().contains(sticker.getId());
+        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceSticker(sticker, owned);
+        bottomSheet.setOnBuyClickListener(new ResourceDetailBottomSheet.OnBuyClickListener() {
+            @Override
+            public void onBuyFrame(@NonNull Frame f) {
+            }
+
+            @Override
+            public void onBuySticker(@NonNull Sticker s) {
+                ShopFragment.this.onBuySticker(s);
+            }
+        });
+        bottomSheet.show(getChildFragmentManager(), "ResourceDetailBottomSheet");
     }
 
     @Override
