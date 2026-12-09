@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.models;
 
+import com.google.firebase.firestore.PropertyName;
+
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +16,11 @@ public class User implements Serializable {
     private String name;            // Tên hiển thị người dùng
     private String role;          // Vai trò: "GUEST", "MEMBER", "ADMIN"
     private int coins;             // Số lượng Xu hiện có
+
+    @PropertyName("vip")
     private boolean isVIP;                   // Trạng thái tài khoản VIP
+
+    @PropertyName("locked")
     private boolean isLocked = false;
     private List<String> unlockedFrameIds;   // Danh sách ID các Frame đã mua/mở khóa
     private List<String> unlockedStickerIds; // Danh sách ID các Sticker đã mua/mở khóa
@@ -98,18 +104,22 @@ public class User implements Serializable {
         this.coins = coins;
     }
 
+    @PropertyName("locked")
     public boolean isLocked() {
         return isLocked;
     }
 
+    @PropertyName("locked")
     public void setLocked(boolean isLocked) {
         this.isLocked = isLocked;
     }
 
+    @PropertyName("vip")
     public boolean isVIP() {
         return isVIP;
     }
 
+    @PropertyName("vip")
     public void setVIP(boolean isVIP) {
         this.isVIP = isVIP;
     }

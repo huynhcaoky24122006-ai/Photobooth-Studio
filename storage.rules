@@ -2,36 +2,59 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Hàm hỗ trợ kiểm tra xem người gọi có phải ADMIN hợp lệ không
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null
+      return signedIn()
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'
         && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.locked != true;
     }
 
-    // --- ẢNH CỦA MEMBER ---
-    match /photos/{uid}/{photoId} {
-      // Cho phép đọc nếu đã đăng nhập
-      allow read: if request.auth != null;
-
-      // Chỉ chủ sở hữu mới được tải lên/xóa ảnh của mình (Giới hạn dung lượng < 15MB)
-      allow write: if request.auth != null
+    function validMemberPhotoCreate(uid) {
+      return signedIn()
         && request.auth.uid == uid
-        && request.resource.size < 15 * 1024 * 1024;
+        && request.resource != null
+        && request.resource.size >= 1
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.metadata.ownerId == uid
+        && request.resource.metadata.private in ['true', 'false'];
     }
 
-    // --- TÀI NGUYÊN KHUNG & STICKER (CHỈ ADMIN QUẢN LÝ) ---
+    match /photos/{uid}/{photoId} {
+      allow read: if signedIn() && (
+        isAdmin()
+        || request.auth.uid == uid
+        || resource.metadata.private == 'false'
+      );
+
+      allow create: if validMemberPhotoCreate(uid);
+
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size >= 1
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.metadata.ownerId == uid
+        && request.resource.metadata.private in ['true', 'false'];
+
+      allow delete: if signedIn()
+        && (request.auth.uid == uid || isAdmin());
+    }
+
     match /frames/{frameId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
     match /stickers/{stickerId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
-    // --- TÀI NGUYÊN TẠM KHÔNG CHO TRUY CẬP TRỰC TIẾP ---
     match /guest-temp/{file=**} {
       allow read, write: if false;
     }

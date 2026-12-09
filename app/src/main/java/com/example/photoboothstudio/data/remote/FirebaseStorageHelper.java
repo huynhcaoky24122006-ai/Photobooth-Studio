@@ -125,6 +125,32 @@ public class FirebaseStorageHelper {
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
     }
 
+    /** Upload Member photo kèm metadata bảo vệ cho Storage Rules. */
+    public void uploadMemberPhoto(Uri localUri, String storagePath, @NonNull String ownerId,
+                                  boolean isPrivate, @NonNull UploadCallback callback) {
+        if (localUri == null || isEmpty(storagePath) || isEmpty(ownerId)) {
+            callback.onError("Thiếu thông tin file cần tải lên.");
+            return;
+        }
+        StorageReference ref = storage.getReference().child(storagePath);
+        StorageMetadata metadata = new StorageMetadata.Builder()
+                .setContentType(CONTENT_TYPE_JPEG)
+                .setCustomMetadata("ownerId", ownerId)
+                .setCustomMetadata("private", Boolean.toString(isPrivate))
+                .build();
+
+        ref.putFile(localUri, metadata)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception e = task.getException();
+                        throw e != null ? e : new IllegalStateException("Upload thất bại");
+                    }
+                    return ref.getDownloadUrl();
+                })
+                .addOnSuccessListener(uri -> callback.onSuccess(uri.toString(), storagePath))
+                .addOnFailureListener(e -> callback.onError(toMessage(e)));
+    }
+
     // ==================== XÓA ====================
 
     /** Xóa file theo đường dẫn. File không tồn tại vẫn tính là thành công. */
@@ -142,6 +168,29 @@ public class FirebaseStorageHelper {
                         callback.onError(toMessage(e));
                     }
                 });
+    }
+
+    /** Cập nhật private metadata trên Storage object sau khi đổi trạng thái trong Firestore. */
+    public void updatePrivacy(String storagePath, boolean isPrivate,
+                              @NonNull DeleteCallback callback) {
+        if (isEmpty(storagePath)) {
+            callback.onError("Thiếu đường dẫn file cần cập nhật.");
+            return;
+        }
+        StorageReference ref = storage.getReference().child(storagePath);
+        ref.getMetadata()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception e = task.getException();
+                        throw e != null ? e : new IllegalStateException("Không đọc được metadata");
+                    }
+                    StorageMetadata current = task.getResult();
+                    StorageMetadata.Builder builder = new StorageMetadata.Builder(current)
+                            .setCustomMetadata("private", Boolean.toString(isPrivate));
+                    return ref.updateMetadata(builder.build());
+                })
+                .addOnSuccessListener(unused -> callback.onSuccess())
+                .addOnFailureListener(e -> callback.onError(toMessage(e)));
     }
 
     // ==================== HỖ TRỢ ====================

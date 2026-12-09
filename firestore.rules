@@ -2,86 +2,118 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Hàm hỗ trợ kiểm tra xem người gọi có phải ADMIN hợp lệ không
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
     function isAdmin() {
-      return request.auth != null
+      return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.locked != true;
     }
 
-    // --- COLLECTION USERS ---
-    match /users/{userId} {
-      // Cho phép đọc hồ sơ cá nhân hoặc Admin đọc toàn bộ danh sách member
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-
-      // Đăng ký Member mới: Chỉ được tự tạo hồ sơ của chính mình với dữ liệu mặc định an toàn
-      allow create: if request.auth != null
-        && request.auth.uid == userId
+    function validMemberCreate(uid) {
+      return isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'id', 'email', 'name', 'role', 'coins', 'vip', 'locked',
+          'unlockedFrameIds', 'unlockedStickerIds'
+        ])
+        && request.resource.data.id == uid
+        && request.resource.data.email is string
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
         && request.resource.data.role == 'MEMBER'
+        && request.resource.data.coins is int
         && request.resource.data.coins == 0
+        && request.resource.data.vip is bool
         && request.resource.data.vip == false
+        && request.resource.data.locked is bool
         && request.resource.data.locked == false
+        && request.resource.data.unlockedFrameIds is list
         && request.resource.data.unlockedFrameIds.size() == 0
+        && request.resource.data.unlockedStickerIds is list
         && request.resource.data.unlockedStickerIds.size() == 0;
+    }
 
-      // Cập nhật: Member chỉ được tự sửa đổi tên hiển thị ('name'), Admin được sửa toàn bộ
-      allow update: if request.auth != null && (
-        (request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']))
-        || isAdmin()
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if validMemberCreate(userId);
+      allow update: if signedIn() && (
+        isAdmin()
+        || (
+          isOwner(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 100
+        )
       );
-
-      // Xóa: Cấm hoàn toàn client xóa
       allow delete: if false;
     }
 
-    // --- COLLECTION FRAMES & STICKERS ---
     match /frames/{frameId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
     match /stickers/{stickerId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
-    // --- COLLECTION PHOTOS ---
     match /photos/{photoId} {
-      // Đọc: Cho phép đọc nếu ảnh công khai (private == false), hoặc chính chủ sở hữu, hoặc Admin
-      allow read: if request.auth != null && (
-        resource.data.private == false
+      allow read: if signedIn() && (
+        isAdmin()
         || resource.data.ownerId == request.auth.uid
+        || (
+          resource.data.private is bool
+          && resource.data.private == false
+        )
+      );
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'id', 'photoUrl', 'createdAt', 'ownerId', 'private', 'storagePath'
+        ])
+        && request.resource.data.id is string
+        && request.resource.data.id == photoId
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.photoUrl is string
+        && request.resource.data.photoUrl.size() > 0
+        && request.resource.data.photoUrl.size() <= 2048
+        && request.resource.data.createdAt is int
+        && request.resource.data.createdAt >= 0
+        && request.resource.data.private is bool
+        && request.resource.data.storagePath is string
+        && request.resource.data.storagePath == 'photos/' + request.auth.uid + '/' + photoId + '.jpg';
+
+      allow update: if signedIn() && (
+        (
+          resource.data.ownerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['private'])
+          && request.resource.data.private is bool
+        )
         || isAdmin()
       );
 
-      // Tạo: Chỉ cho tạo ảnh của chính mình
-      allow create: if request.auth != null
-        && request.resource.data.ownerId == request.auth.uid;
-
-      // Chỉnh sửa: Chủ sở hữu chỉ được thay đổi trạng thái riêng tư ('private')
-      allow update: if request.auth != null
-        && resource.data.ownerId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['private']);
-
-      // Xóa: Chỉ chủ sở hữu hoặc Admin mới được xóa ảnh
-      allow delete: if request.auth != null && (
-        resource.data.ownerId == request.auth.uid
-        || isAdmin()
-      );
+      allow delete: if signedIn()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
     }
 
-    // --- COLLECTION REWARD CLAIMS ---
     match /reward_claims/{claimId} {
-      // Đọc: Chủ sở hữu hoặc Admin
-      allow read: if request.auth != null && (
+      allow read: if signedIn() && (
         resource.data.userId == request.auth.uid
         || isAdmin()
       );
-      // Ghi: Chỉ cho phép Backend Cloud Functions xử lý
       allow write: if false;
     }
 
-    // --- COLLECTION BẢO MẬT BACKEND-ONLY ---
     match /otp_codes/{document=**} {
       allow read, write: if false;
     }

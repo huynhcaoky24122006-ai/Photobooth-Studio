@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.models;
 
+import com.google.firebase.firestore.PropertyName;
+
 import java.io.Serializable;
 
 /**
@@ -66,10 +68,12 @@ public class Photo implements Serializable {
         this.ownerId = ownerId;
     }
 
+    @PropertyName("private")
     public boolean isPrivate() {
         return isPrivate;
     }
 
+    @PropertyName("private")
     public void setPrivate(boolean aPrivate) {
         isPrivate = aPrivate;
     }

@@ -119,7 +119,7 @@ public class PhotoRepository {
         final String storagePath = FirebaseStorageHelper.memberPhotoPath(uid, photoId);
         final Uri localUri = Uri.fromFile(new File(localImagePath));
 
-        storageHelper.uploadFile(localUri, storagePath, new FirebaseStorageHelper.UploadCallback() {
+        storageHelper.uploadMemberPhoto(localUri, storagePath, uid, isPrivate, new FirebaseStorageHelper.UploadCallback() {
             @Override
             public void onSuccess(@NonNull String downloadUrl, @NonNull String uploadedPath) {
                 final Photo photo = new Photo(photoId, downloadUrl, System.currentTimeMillis(),
@@ -273,11 +273,22 @@ public class PhotoRepository {
                 new FirestoreHelper.FirestoreCallback<Void>() {
                     @Override
                     public void onSuccess(Void result) {
-                        Photo updated = new Photo(photo.getId(), photo.getPhotoUrl(),
-                                photo.getCreatedAt(), photo.getOwnerId(), isPrivate,
-                                photo.getStoragePath());
-                        cacheLocally(updated);
-                        callback.onSuccess(updated);
+                        storageHelper.updatePrivacy(resolveStoragePath(photo), isPrivate,
+                                new FirebaseStorageHelper.DeleteCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        Photo updated = new Photo(photo.getId(), photo.getPhotoUrl(),
+                                                photo.getCreatedAt(), photo.getOwnerId(), isPrivate,
+                                                photo.getStoragePath());
+                                        cacheLocally(updated);
+                                        callback.onSuccess(updated);
+                                    }
+
+                                    @Override
+                                    public void onError(@NonNull String message) {
+                                        callback.onError("Đã đổi quyền trong Firestore nhưng chưa đồng bộ Storage: " + message);
+                                    }
+                                });
                     }
 
                     @Override
