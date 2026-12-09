@@ -22,6 +22,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
@@ -30,7 +31,6 @@ import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.admin.DashboardActivity;
 import com.example.photoboothstudio.features.auth.WelcomeActivity;
 import com.example.photoboothstudio.features.camera.CameraActivity;
-import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.CloudFunctionHelper;
@@ -290,7 +290,8 @@ public class ResultActivity extends AppCompatActivity {
         } else if ("ADMIN".equalsIgnoreCase(role)) {
             intent = new Intent(this, DashboardActivity.class);
         } else {
-            intent = new Intent(this, ProfileActivity.class);
+            intent = new Intent(this, MainActivity.class);
+            intent.putExtra(MainActivity.EXTRA_INITIAL_TAB, MainActivity.TAB_PROFILE);
         }
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);

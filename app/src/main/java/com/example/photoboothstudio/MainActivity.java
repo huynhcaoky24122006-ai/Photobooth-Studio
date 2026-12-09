@@ -34,6 +34,8 @@ public class MainActivity extends AppCompatActivity {
     public static final int TAB_GALLERY = 1;
     public static final int TAB_SHOP = 2;
 
+    private static final String KEY_CURRENT_TAB = "key_current_tab";
+
     private static final int COLOR_ACTIVE = Color.parseColor("#6750A4");
     private static final int COLOR_INACTIVE = Color.parseColor("#757575");
 
@@ -70,10 +72,28 @@ public class MainActivity extends AppCompatActivity {
         setupListeners();
 
         int initialTab = TAB_PROFILE;
-        if (getIntent() != null) {
+        if (savedInstanceState != null) {
+            initialTab = savedInstanceState.getInt(KEY_CURRENT_TAB, TAB_PROFILE);
+        } else if (getIntent() != null) {
             initialTab = getIntent().getIntExtra(EXTRA_INITIAL_TAB, TAB_PROFILE);
         }
         switchTab(initialTab);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.hasExtra(EXTRA_INITIAL_TAB)) {
+            int tab = intent.getIntExtra(EXTRA_INITIAL_TAB, TAB_PROFILE);
+            switchTab(tab);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_CURRENT_TAB, currentTab);
     }
 
     private void initViews() {
@@ -95,22 +115,30 @@ public class MainActivity extends AppCompatActivity {
 
     private void initFragments(@Nullable Bundle savedInstanceState) {
         FragmentManager fm = getSupportFragmentManager();
-        if (savedInstanceState == null) {
-            profileFragment = new ProfileFragment();
-            galleryFragment = new GalleryFragment();
-            shopFragment = new ShopFragment();
+        profileFragment = (ProfileFragment) fm.findFragmentByTag("PROFILE");
+        galleryFragment = (GalleryFragment) fm.findFragmentByTag("GALLERY");
+        shopFragment = (ShopFragment) fm.findFragmentByTag("SHOP");
 
+        if (profileFragment == null) profileFragment = new ProfileFragment();
+        if (galleryFragment == null) galleryFragment = new GalleryFragment();
+        if (shopFragment == null) shopFragment = new ShopFragment();
+
+        if (savedInstanceState == null) {
             fm.beginTransaction()
                     .add(R.id.fragmentContainer, profileFragment, "PROFILE")
                     .add(R.id.fragmentContainer, galleryFragment, "GALLERY").hide(galleryFragment)
                     .add(R.id.fragmentContainer, shopFragment, "SHOP").hide(shopFragment)
                     .commit();
             activeFragment = profileFragment;
+            currentTab = TAB_PROFILE;
         } else {
-            profileFragment = (ProfileFragment) fm.findFragmentByTag("PROFILE");
-            galleryFragment = (GalleryFragment) fm.findFragmentByTag("GALLERY");
-            shopFragment = (ShopFragment) fm.findFragmentByTag("SHOP");
-            activeFragment = profileFragment;
+            if (galleryFragment != null && galleryFragment.isVisible()) {
+                activeFragment = galleryFragment;
+            } else if (shopFragment != null && shopFragment.isVisible()) {
+                activeFragment = shopFragment;
+            } else {
+                activeFragment = profileFragment;
+            }
         }
     }
 
@@ -128,6 +156,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void switchTab(int tabIndex) {
+        if (tabIndex < TAB_PROFILE || tabIndex > TAB_SHOP) {
+            tabIndex = TAB_PROFILE;
+        }
         if (currentTab == tabIndex) return;
 
         Fragment targetFragment = null;
@@ -143,11 +174,19 @@ public class MainActivity extends AppCompatActivity {
                 break;
         }
 
+        FragmentManager fm = getSupportFragmentManager();
         if (targetFragment != null && activeFragment != targetFragment) {
-            getSupportFragmentManager().beginTransaction()
-                    .hide(activeFragment)
-                    .show(targetFragment)
-                    .commit();
+            if (activeFragment != null) {
+                fm.beginTransaction().hide(activeFragment).commit();
+            }
+            if (!targetFragment.isAdded()) {
+                String tag = "PROFILE";
+                if (targetFragment == galleryFragment) tag = "GALLERY";
+                else if (targetFragment == shopFragment) tag = "SHOP";
+                fm.beginTransaction().add(R.id.fragmentContainer, targetFragment, tag).commit();
+            } else {
+                fm.beginTransaction().show(targetFragment).commit();
+            }
             activeFragment = targetFragment;
         }
 
