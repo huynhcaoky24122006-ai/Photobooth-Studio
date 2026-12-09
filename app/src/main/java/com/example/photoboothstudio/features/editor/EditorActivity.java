@@ -212,7 +212,15 @@ public class EditorActivity extends AppCompatActivity {
         rvFrames.setAdapter(adapter);
 
         ResourceRepository.getInstance(this).getFrames(new ResourceRepository.ResourceCallback<List<Frame>>() {
-            @Override public void onSuccess(List<Frame> remoteFrames) {
+            @Override public void onCacheLoaded(List<Frame> cachedFrames) {
+                if (isFinishing() || isDestroyed()) return;
+                frames.clear();
+                frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
+                frames.addAll(cachedFrames);
+                adapter.notifyDataSetChanged();
+            }
+
+            @Override public void onRemoteUpdated(List<Frame> remoteFrames) {
                 if (isFinishing() || isDestroyed()) return;
                 frames.clear();
                 frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
@@ -220,6 +228,12 @@ public class EditorActivity extends AppCompatActivity {
                 adapter.notifyDataSetChanged();
                 finishResourcesLoading();
             }
+
+            @Override public void onRefreshError(String message) {
+                if (isFinishing() || isDestroyed()) return;
+                finishResourcesLoading();
+            }
+
             @Override public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
@@ -268,74 +282,89 @@ public class EditorActivity extends AppCompatActivity {
         beginResourcesLoading();
         stickerList.removeAllViews();
         ResourceRepository.getInstance(this).getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
-            @Override public void onSuccess(List<Sticker> stickers) {
+            @Override public void onCacheLoaded(List<Sticker> stickers) {
                 if (isFinishing() || isDestroyed()) return;
-                stickerList.removeAllViews();
-                for (Sticker sticker : stickers) {
-                    FrameLayout thumbnailRoot = new FrameLayout(EditorActivity.this);
-                    int size = dp(70);
-                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
-                    params.setMargins(dp(6), 0, dp(6), 0);
-                    thumbnailRoot.setLayoutParams(params);
+                populateStickers(stickers);
+            }
 
-                    ImageView thumbnail = new ImageView(EditorActivity.this);
-                    FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT);
-                    thumbnail.setLayoutParams(imageParams);
-                    thumbnail.setPadding(dp(8), dp(8), dp(8), dp(8));
-                    thumbnail.setBackgroundColor(Color.parseColor("#F2F2F2"));
-                    thumbnail.setContentDescription(sticker.getName());
-
-                    TextView vipBadge = new TextView(EditorActivity.this);
-                    FrameLayout.LayoutParams vipParams = new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            Gravity.TOP | Gravity.START);
-                    vipParams.setMargins(dp(4), dp(4), 0, 0);
-                    vipBadge.setLayoutParams(vipParams);
-                    vipBadge.setText("VIP");
-                    vipBadge.setTextSize(10);
-                    vipBadge.setTypeface(null, Typeface.BOLD);
-                    vipBadge.setTextColor(ContextCompat.getColor(EditorActivity.this, R.color.vip_gold));
-                    vipBadge.setBackgroundResource(R.drawable.bg_badge_role);
-                    vipBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
-                    vipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
-
-                    ImageView ivLock = new ImageView(EditorActivity.this);
-                    FrameLayout.LayoutParams lockParams = new FrameLayout.LayoutParams(
-                            dp(16), dp(16), Gravity.TOP | Gravity.END);
-                    lockParams.setMargins(0, dp(4), dp(4), 0);
-                    ivLock.setLayoutParams(lockParams);
-                    ivLock.setImageResource(android.R.drawable.ic_lock_lock);
-                    ivLock.setColorFilter(ContextCompat.getColor(EditorActivity.this, R.color.deep_teal));
-                    boolean locked = !canUseResource(sticker.isVIP(),
-                            sticker.getPriceInCoins(),
-                            currentUser != null && currentUser.getUnlockedStickerIds() != null
-                                    ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId());
-                    ivLock.setVisibility(locked ? View.VISIBLE : View.GONE);
-
-                    Object model = sticker.getImageUrl();
-                    if (model instanceof String && !((String) model).startsWith("http")) {
-                        int resId = resolveDrawable((String) model);
-                        if (resId != 0) thumbnail.setImageResource(resId);
-                    } else {
-                        Glide.with(EditorActivity.this).load(model).placeholder(R.drawable.ic_frame_none).into(thumbnail);
-                    }
-                    thumbnailRoot.addView(thumbnail);
-                    thumbnailRoot.addView(vipBadge);
-                    thumbnailRoot.addView(ivLock);
-                    thumbnailRoot.setOnClickListener(v -> addStickerWithPermission(sticker));
-                    stickerList.addView(thumbnailRoot);
-                }
+            @Override public void onRemoteUpdated(List<Sticker> stickers) {
+                if (isFinishing() || isDestroyed()) return;
+                populateStickers(stickers);
                 finishResourcesLoading();
             }
+
+            @Override public void onRefreshError(String message) {
+                if (isFinishing() || isDestroyed()) return;
+                finishResourcesLoading();
+            }
+
             @Override public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
                 Toast.makeText(EditorActivity.this, "Không tải được sticker: " + message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void populateStickers(List<Sticker> stickers) {
+        stickerList.removeAllViews();
+        for (Sticker sticker : stickers) {
+            FrameLayout thumbnailRoot = new FrameLayout(EditorActivity.this);
+            int size = dp(70);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.setMargins(dp(6), 0, dp(6), 0);
+            thumbnailRoot.setLayoutParams(params);
+
+            ImageView thumbnail = new ImageView(EditorActivity.this);
+            FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            thumbnail.setLayoutParams(imageParams);
+            thumbnail.setPadding(dp(8), dp(8), dp(8), dp(8));
+            thumbnail.setBackgroundColor(Color.parseColor("#F2F2F2"));
+            thumbnail.setContentDescription(sticker.getName());
+
+            TextView vipBadge = new TextView(EditorActivity.this);
+            FrameLayout.LayoutParams vipParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.START);
+            vipParams.setMargins(dp(4), dp(4), 0, 0);
+            vipBadge.setLayoutParams(vipParams);
+            vipBadge.setText("VIP");
+            vipBadge.setTextSize(10);
+            vipBadge.setTypeface(null, Typeface.BOLD);
+            vipBadge.setTextColor(ContextCompat.getColor(EditorActivity.this, R.color.vip_gold));
+            vipBadge.setBackgroundResource(R.drawable.bg_badge_role);
+            vipBadge.setPadding(dp(6), dp(2), dp(6), dp(2));
+            vipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
+
+            ImageView ivLock = new ImageView(EditorActivity.this);
+            FrameLayout.LayoutParams lockParams = new FrameLayout.LayoutParams(
+                    dp(16), dp(16), Gravity.TOP | Gravity.END);
+            lockParams.setMargins(0, dp(4), dp(4), 0);
+            ivLock.setLayoutParams(lockParams);
+            ivLock.setImageResource(android.R.drawable.ic_lock_lock);
+            ivLock.setColorFilter(ContextCompat.getColor(EditorActivity.this, R.color.deep_teal));
+            boolean locked = !canUseResource(sticker.isVIP(),
+                    sticker.getPriceInCoins(),
+                    currentUser != null && currentUser.getUnlockedStickerIds() != null
+                            ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId());
+            ivLock.setVisibility(locked ? View.VISIBLE : View.GONE);
+
+            Object model = sticker.getImageUrl();
+            if (model instanceof String && !((String) model).startsWith("http")) {
+                int resId = resolveDrawable((String) model);
+                if (resId != 0) thumbnail.setImageResource(resId);
+            } else {
+                Glide.with(EditorActivity.this).load(model).placeholder(R.drawable.ic_frame_none).into(thumbnail);
+            }
+            thumbnailRoot.addView(thumbnail);
+            thumbnailRoot.addView(vipBadge);
+            thumbnailRoot.addView(ivLock);
+            thumbnailRoot.setOnClickListener(v -> addStickerWithPermission(sticker));
+            stickerList.addView(thumbnailRoot);
+        }
     }
 
     private void addStickerWithPermission(Sticker sticker) {
@@ -505,7 +534,7 @@ public class EditorActivity extends AppCompatActivity {
         return getResources().getIdentifier(name, "drawable", getPackageName());
     }
 
-    // ================= Tải người dùng =================
+    // ================= Load User =================
 
     private void loadCurrentUser() {
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();

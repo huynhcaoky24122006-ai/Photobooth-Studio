@@ -21,8 +21,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ResourceRepository {
     public interface ResourceCallback<T> {
-        void onSuccess(T result);
-        void onError(@NonNull String message);
+        void onCacheLoaded(T data);
+        void onRemoteUpdated(T data);
+        void onRefreshError(String message);
+        void onError(String message);
     }
 
     public interface ResourcesCallback {
@@ -66,43 +68,50 @@ public class ResourceRepository {
             final List<Frame> result = cached;
             if (!result.isEmpty()) {
                 cacheEmitted.set(true);
-                mainHandler.post(() -> callback.onSuccess(result));
+                mainHandler.post(() -> callback.onCacheLoaded(result));
             }
-        });
 
-        // 2. Fetch remote and update cache
-        firestore.getAllFrames(new FirestoreHelper.FirestoreCallback<List<Frame>>() {
-            @Override public void onSuccess(List<Frame> frames) {
-                final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
-                executor.execute(() -> {
-                    try {
-                        AppDatabase db = AppDatabase.getInstance(appContext);
-                        db.runInTransaction(() -> {
-                            db.frameDao().clearAllFrames();
-                            db.frameDao().insertFrames(FrameMapper.toEntityList(remote));
-                        });
-                    } catch (Exception ignored) { }
-                    mainHandler.post(() -> callback.onSuccess(remote));
-                });
-            }
-            @Override public void onError(@NonNull String message) {
-                executor.execute(() -> {
-                    List<Frame> cached;
-                    try {
-                        cached = FrameMapper.toModelList(AppDatabase.getInstance(appContext).frameDao().getAllFrames());
-                    } catch (Exception e) {
-                        cached = new ArrayList<>();
-                    }
-                    final List<Frame> fallback = cached;
+            // 2. Fetch remote and update cache
+            firestore.getAllFrames(new FirestoreHelper.FirestoreCallback<List<Frame>>() {
+                @Override public void onSuccess(List<Frame> frames) {
+                    final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
+                    executor.execute(() -> {
+                        try {
+                            AppDatabase db = AppDatabase.getInstance(appContext);
+                            db.runInTransaction(() -> {
+                                db.frameDao().clearAllFrames();
+                                db.frameDao().insertFrames(FrameMapper.toEntityList(remote));
+                            });
+                        } catch (Exception ignored) { }
+                        mainHandler.post(() -> callback.onRemoteUpdated(remote));
+                    });
+                }
+                @Override public void onError(@NonNull String message) {
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty() && !cacheEmitted.get()) {
-                            callback.onError(message);
-                        } else if (!fallback.isEmpty() && !cacheEmitted.get()) {
-                            callback.onSuccess(fallback);
+                        if (cacheEmitted.get()) {
+                            callback.onRefreshError(message);
+                        } else {
+                            executor.execute(() -> {
+                                List<Frame> fallback;
+                                try {
+                                    fallback = FrameMapper.toModelList(AppDatabase.getInstance(appContext).frameDao().getAllFrames());
+                                } catch (Exception e) {
+                                    fallback = new ArrayList<>();
+                                }
+                                final List<Frame> finalFallback = fallback;
+                                mainHandler.post(() -> {
+                                    if (finalFallback.isEmpty()) {
+                                        callback.onError(message);
+                                    } else {
+                                        callback.onCacheLoaded(finalFallback);
+                                        callback.onRefreshError(message);
+                                    }
+                                });
+                            });
                         }
                     });
-                });
-            }
+                }
+            });
         });
     }
 
@@ -120,43 +129,50 @@ public class ResourceRepository {
             final List<Sticker> result = cached;
             if (!result.isEmpty()) {
                 cacheEmitted.set(true);
-                mainHandler.post(() -> callback.onSuccess(result));
+                mainHandler.post(() -> callback.onCacheLoaded(result));
             }
-        });
 
-        // 2. Fetch remote and update cache
-        firestore.getAllStickers(new FirestoreHelper.FirestoreCallback<List<Sticker>>() {
-            @Override public void onSuccess(List<Sticker> stickers) {
-                final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
-                executor.execute(() -> {
-                    try {
-                        AppDatabase db = AppDatabase.getInstance(appContext);
-                        db.runInTransaction(() -> {
-                            db.stickerDao().clearAllStickers();
-                            db.stickerDao().insertStickers(StickerMapper.toEntityList(remote));
-                        });
-                    } catch (Exception ignored) { }
-                    mainHandler.post(() -> callback.onSuccess(remote));
-                });
-            }
-            @Override public void onError(@NonNull String message) {
-                executor.execute(() -> {
-                    List<Sticker> cached;
-                    try {
-                        cached = StickerMapper.toModelList(AppDatabase.getInstance(appContext).stickerDao().getAllStickers());
-                    } catch (Exception e) {
-                        cached = new ArrayList<>();
-                    }
-                    final List<Sticker> fallback = cached;
+            // 2. Fetch remote and update cache
+            firestore.getAllStickers(new FirestoreHelper.FirestoreCallback<List<Sticker>>() {
+                @Override public void onSuccess(List<Sticker> stickers) {
+                    final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
+                    executor.execute(() -> {
+                        try {
+                            AppDatabase db = AppDatabase.getInstance(appContext);
+                            db.runInTransaction(() -> {
+                                db.stickerDao().clearAllStickers();
+                                db.stickerDao().insertStickers(StickerMapper.toEntityList(remote));
+                            });
+                        } catch (Exception ignored) { }
+                        mainHandler.post(() -> callback.onRemoteUpdated(remote));
+                    });
+                }
+                @Override public void onError(@NonNull String message) {
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty() && !cacheEmitted.get()) {
-                            callback.onError(message);
-                        } else if (!fallback.isEmpty() && !cacheEmitted.get()) {
-                            callback.onSuccess(fallback);
+                        if (cacheEmitted.get()) {
+                            callback.onRefreshError(message);
+                        } else {
+                            executor.execute(() -> {
+                                List<Sticker> fallback;
+                                try {
+                                    fallback = StickerMapper.toModelList(AppDatabase.getInstance(appContext).stickerDao().getAllStickers());
+                                } catch (Exception e) {
+                                    fallback = new ArrayList<>();
+                                }
+                                final List<Sticker> finalFallback = fallback;
+                                mainHandler.post(() -> {
+                                    if (finalFallback.isEmpty()) {
+                                        callback.onError(message);
+                                    } else {
+                                        callback.onCacheLoaded(finalFallback);
+                                        callback.onRefreshError(message);
+                                    }
+                                });
+                            });
                         }
                     });
-                });
-            }
+                }
+            });
         });
     }
 
@@ -171,11 +187,20 @@ public class ResourceRepository {
         firestore.getAllFrames(new FirestoreHelper.FirestoreCallback<List<Frame>>() {
             @Override public void onSuccess(List<Frame> frames) {
                 final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
+                executor.execute(() -> {
+                    try {
+                        AppDatabase db = AppDatabase.getInstance(appContext);
+                        db.runInTransaction(() -> {
+                            db.frameDao().clearAllFrames();
+                            db.frameDao().insertFrames(FrameMapper.toEntityList(remote));
+                        });
+                    } catch (Exception ignored) { }
+                });
                 synchronized (framesHolder) {
                     framesHolder[0] = remote;
                     framesDone[0] = true;
                     if (stickersDone[0] && !completed.getAndSet(true)) {
-                        callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                        mainHandler.post(() -> callback.onSuccess(framesHolder[0], stickersHolder[0]));
                     }
                 }
             }
@@ -192,9 +217,9 @@ public class ResourceRepository {
                         framesDone[0] = true;
                         if (stickersDone[0] && !completed.getAndSet(true)) {
                             if (framesHolder[0].isEmpty() && stickersHolder[0].isEmpty()) {
-                                callback.onError(message);
+                                mainHandler.post(() -> callback.onError(message));
                             } else {
-                                callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                                mainHandler.post(() -> callback.onSuccess(framesHolder[0], stickersHolder[0]));
                             }
                         }
                     }
@@ -205,11 +230,20 @@ public class ResourceRepository {
         firestore.getAllStickers(new FirestoreHelper.FirestoreCallback<List<Sticker>>() {
             @Override public void onSuccess(List<Sticker> stickers) {
                 final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
+                executor.execute(() -> {
+                    try {
+                        AppDatabase db = AppDatabase.getInstance(appContext);
+                        db.runInTransaction(() -> {
+                            db.stickerDao().clearAllStickers();
+                            db.stickerDao().insertStickers(StickerMapper.toEntityList(remote));
+                        });
+                    } catch (Exception ignored) { }
+                });
                 synchronized (stickersHolder) {
                     stickersHolder[0] = remote;
                     stickersDone[0] = true;
                     if (framesDone[0] && !completed.getAndSet(true)) {
-                        callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]);
+                        mainHandler.post(() -> callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]));
                     }
                 }
             }
@@ -226,9 +260,9 @@ public class ResourceRepository {
                         stickersDone[0] = true;
                         if (framesDone[0] && !completed.getAndSet(true)) {
                             if (framesHolder[0] != null && framesHolder[0].isEmpty() && stickersHolder[0].isEmpty()) {
-                                callback.onError(message);
+                                mainHandler.post(() -> callback.onError(message));
                             } else {
-                                callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]);
+                                mainHandler.post(() -> callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]));
                             }
                         }
                     }
