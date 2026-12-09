@@ -17,7 +17,6 @@ import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.dialogs.LoadingDialog;
 import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.User;
-import com.example.photoboothstudio.utils.CallableFunctionsIntegrationTest;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -92,12 +91,6 @@ public class MemberLoginActivity extends AppCompatActivity {
             public void onSuccess(User user) {
                 LoadingDialog.dismiss();
                 btnLogin.setEnabled(true);
-
-                // --- GẮN LẠI TEST TRỪ TIỀN VẬT PHẨM KIỂM THỬ REALTIME ---
-                CallableFunctionsIntegrationTest tester = new CallableFunctionsIntegrationTest();
-                tester.testPurchaseFrame("frame_test_001");   // Trừ 10 xu
-                tester.testPurchaseSticker("sticker_test_001"); // Trừ 5 xu
-                // -------------------------------------------------------
 
                 Intent intent = new Intent(MemberLoginActivity.this, ProfileActivity.class);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

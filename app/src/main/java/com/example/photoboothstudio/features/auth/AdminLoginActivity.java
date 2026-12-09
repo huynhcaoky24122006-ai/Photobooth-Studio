@@ -75,7 +75,7 @@ public class AdminLoginActivity extends AppCompatActivity {
 
         authRepository.loginAdmin(email, password, new AuthRepository.RepoCallback<User>() {
             @Override
-            public void onSuccess(User user) {
+            public void onSuccess(User adminUser) {
                 LoadingDialog.dismiss();
                 btnAdminLogin.setEnabled(true);
 
