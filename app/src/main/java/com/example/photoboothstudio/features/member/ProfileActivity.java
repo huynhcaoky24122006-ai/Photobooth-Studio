@@ -23,13 +23,14 @@ import com.example.photoboothstudio.features.camera.CameraActivity;
 import com.example.photoboothstudio.features.rewards.DailyCheckinActivity;
 import com.example.photoboothstudio.features.shop.FrameShopActivity;
 import com.example.photoboothstudio.models.User;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.text.NumberFormat;
 import java.util.Locale;
 
 /**
  * ProfileActivity quản lý thông tin tài khoản cá nhân,
- * hiển thị số xu hiện có, điểm danh nhận xu, đăng xuất và thanh điều hướng chính.
+ * hiển thị số xu hiện có (Realtime update), điểm danh nhận xu, đăng xuất và thanh điều hướng chính.
  */
 public class ProfileActivity extends AppCompatActivity {
 
@@ -40,6 +41,8 @@ public class ProfileActivity extends AppCompatActivity {
 
     private AuthRepository authRepository;
     private SharedPrefManager prefs;
+
+    private ListenerRegistration userRealtimeListener;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,9 +70,18 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        loadUserData();
+    protected void onStart() {
+        super.onStart();
+        startRealtimeUserListener();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (userRealtimeListener != null) {
+            userRealtimeListener.remove();
+            userRealtimeListener = null;
+        }
     }
 
     private void initViews() {
@@ -86,6 +98,15 @@ public class ProfileActivity extends AppCompatActivity {
         btnNavCamera = findViewById(R.id.btnNavCamera);
         btnNavGallery = findViewById(R.id.btnNavGallery);
         btnNavShop = findViewById(R.id.btnNavShop);
+
+        // Nạp trước dữ liệu từ Cache SharedPreferences để UI không bị trống
+        String cachedName = prefs.getUserName();
+        String cachedEmail = prefs.getUserEmail();
+        String cachedRole = prefs.getUserRole();
+
+        tvUserName.setText(cachedName != null && !cachedName.trim().isEmpty() ? cachedName : "Tên Tài Khoản");
+        tvUserEmail.setText(cachedEmail != null && !cachedEmail.trim().isEmpty() ? cachedEmail : "Email Tài Khoản");
+        tvUserRole.setText(cachedRole != null ? cachedRole : "Member");
     }
 
     private void setupListeners() {
@@ -100,7 +121,6 @@ public class ProfileActivity extends AppCompatActivity {
 
         // Thanh điều hướng (Bottom Navigation)
         btnNavProfile.setOnClickListener(v -> {
-            // Đang ở màn Profile
             Toast.makeText(this, "Bạn đang ở trang Profile", Toast.LENGTH_SHORT).show();
         });
 
@@ -121,20 +141,15 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     /**
-     * Tải dữ liệu người dùng từ SharedPrefManager tạm thời và đồng bộ bản mới nhất từ AuthRepository/Firestore.
+     * Lắng nghe Realtime tự động các thay đổi từ Firestore.
+     * Bất kể số Xu hay VIP được thay đổi ở đâu (App, Admin, Cloud Function), UI nhảy số ngay lập tức!
      */
-    private void loadUserData() {
-        // Tải trước thông tin trong Cache để UI không bị giật
-        String cachedName = prefs.getUserName();
-        String cachedEmail = prefs.getUserEmail();
-        String cachedRole = prefs.getUserRole();
+    private void startRealtimeUserListener() {
+        if (userRealtimeListener != null) {
+            userRealtimeListener.remove();
+        }
 
-        tvUserName.setText(cachedName != null && !cachedName.trim().isEmpty() ? cachedName : "Tên Tài Khoản");
-        tvUserEmail.setText(cachedEmail != null && !cachedEmail.trim().isEmpty() ? cachedEmail : "Email Tài Khoản");
-        tvUserRole.setText(cachedRole != null ? cachedRole : "Member");
-
-        // Đồng bộ dữ liệu mới nhất từ Firestore / Local Database
-        authRepository.refreshCurrentUser(new AuthRepository.RepoCallback<User>() {
+        userRealtimeListener = authRepository.listenCurrentUser(new AuthRepository.RepoCallback<User>() {
             @Override
             public void onSuccess(User user) {
                 if (user != null) {
@@ -144,7 +159,7 @@ public class ProfileActivity extends AppCompatActivity {
 
             @Override
             public void onError(@NonNull String message) {
-                // Nếu mất mạng, khôi phục từ Room local
+                // Nếu mất mạng, lấy dữ liệu cache từ Room local
                 authRepository.getCachedUser(new AuthRepository.RepoCallback<User>() {
                     @Override
                     public void onSuccess(User cachedUser) {
@@ -155,7 +170,7 @@ public class ProfileActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(@NonNull String localError) {
-                        // Giữ nguyên dữ liệu cache cơ bản từ SharedPreferences
+                        // Giữ nguyên dữ liệu cache cơ bản
                     }
                 });
             }

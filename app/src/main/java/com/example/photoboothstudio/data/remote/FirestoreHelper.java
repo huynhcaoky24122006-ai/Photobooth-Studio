@@ -12,6 +12,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
@@ -126,6 +127,26 @@ public class FirestoreHelper {
                 .addOnSuccessListener(snapshot ->
                         callback.onSuccess(snapshot.exists() ? snapshot.toObject(User.class) : null))
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
+    }
+
+    /** Lắng nghe Realtime các thay đổi của User (như số Xu, VIP, danh sách vật phẩm). */
+    public ListenerRegistration listenUser(String uid, @NonNull FirestoreCallback<User> callback) {
+        if (isEmpty(uid)) {
+            callback.onError("Thiếu ID người dùng.");
+            return null;
+        }
+        return db.collection(COL_USERS).document(uid)
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        callback.onError(toMessage(error));
+                        return;
+                    }
+                    if (snapshot != null && snapshot.exists()) {
+                        callback.onSuccess(snapshot.toObject(User.class));
+                    } else {
+                        callback.onSuccess(null);
+                    }
+                });
     }
 
     /** Danh sách toàn bộ Member (cho màn Admin quản lý người dùng). */
@@ -593,8 +614,15 @@ public class FirestoreHelper {
 
     private String toCallableMessage(Exception e) {
         if (e instanceof FirebaseFunctionsException) {
-            FirebaseFunctionsException.Code code =
-                    ((FirebaseFunctionsException) e).getCode();
+            FirebaseFunctionsException fe = (FirebaseFunctionsException) e;
+            android.util.Log.e("FirestoreHelper", "[RAW CALLABLE ERROR] code="
+                    + fe.getCode() + ", message=" + fe.getMessage());
+
+            if (fe.getMessage() != null && !fe.getMessage().trim().isEmpty()) {
+                return fe.getMessage();
+            }
+
+            FirebaseFunctionsException.Code code = fe.getCode();
 
             switch (code) {
                 case UNAUTHENTICATED:
@@ -626,6 +654,7 @@ public class FirestoreHelper {
             }
         }
 
+        android.util.Log.e("FirestoreHelper", "[RAW CALLABLE EXCEPTION] " + e.getMessage(), e);
         return "Không thể kết nối máy chủ. Vui lòng kiểm tra Internet.";
     }
 }
