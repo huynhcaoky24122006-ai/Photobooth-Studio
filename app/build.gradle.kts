@@ -60,4 +60,5 @@ dependencies {
     implementation("com.google.firebase:firebase-functions")
     implementation("com.firebaseui:firebase-ui-storage:9.1.1")
     annotationProcessor(libs.room.compiler)
+    annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
 }

@@ -456,13 +456,30 @@ public class FirestoreHelper {
 
     // ==================== PHOTO ====================
 
-    /** Ghi Photo (metadata; file ảnh nằm trên Firebase Storage). Document id = Photo.id. */
+    /** Ghi Photo metadata. photoUrl là field legacy, chỉ thêm nếu có giá trị thực. */
     public void savePhoto(@NonNull Photo photo, @NonNull FirestoreCallback<Void> callback) {
         if (isEmpty(photo.getId())) {
             callback.onError("Thiếu ID ảnh.");
             return;
         }
-        db.collection(COL_PHOTOS).document(photo.getId()).set(photo)
+        if (isEmpty(photo.getOwnerId())) {
+            callback.onError("Thiếu chủ sở hữu ảnh.");
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", photo.getId());
+        data.put("createdAt", photo.getCreatedAt());
+        data.put("ownerId", photo.getOwnerId());
+        data.put("private", photo.isPrivate());
+        if (!isEmpty(photo.getStoragePath())) {
+            data.put("storagePath", photo.getStoragePath());
+        }
+        if (!isEmpty(photo.getPhotoUrl())) {
+            data.put("photoUrl", photo.getPhotoUrl());
+        }
+
+        db.collection(COL_PHOTOS).document(photo.getId()).set(data)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
     }
