@@ -3,12 +3,12 @@ package com.example.photoboothstudio.data.local;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.room.migration.Migration;
-import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
 import androidx.room.TypeConverters;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.example.photoboothstudio.data.local.converters.StringListConverter;
 import com.example.photoboothstudio.data.local.dao.FrameDao;
@@ -32,7 +32,7 @@ import com.example.photoboothstudio.data.local.entities.UserEntity;
                 FrameEntity.class,
                 StickerEntity.class
         },
-        version = 3,
+        version = 4,
         exportSchema = false
 )
 @TypeConverters({StringListConverter.class})
@@ -48,11 +48,17 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
-    // Thêm đường dẫn file Storage cho ảnh; cột cho phép NULL (ảnh cũ chưa có).
     public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase database) {
             database.execSQL("ALTER TABLE photos ADD COLUMN storagePath TEXT");
+        }
+    };
+
+    public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE frames ADD COLUMN targetLayout TEXT NOT NULL DEFAULT 'ALL'");
         }
     };
 
@@ -72,7 +78,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     DATABASE_NAME
                             )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                             .fallbackToDestructiveMigration()
                             .build();
                 }

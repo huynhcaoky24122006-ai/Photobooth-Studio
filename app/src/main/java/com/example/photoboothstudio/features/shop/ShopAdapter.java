@@ -88,7 +88,20 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         if (item instanceof Frame) {
             Frame frame = (Frame) item;
             holder.tvName.setText(frame.getName());
-            holder.tvType.setText("Khung ảnh");
+
+            String targetLayout = frame.getTargetLayout();
+            String layoutLabel;
+            if ("layout_1x1".equalsIgnoreCase(targetLayout)) {
+                layoutLabel = "Khung ảnh (Ảnh đơn)";
+            } else if ("layout_2x2".equalsIgnoreCase(targetLayout)) {
+                layoutLabel = "Khung ảnh (2x2)";
+            } else if ("layout_strip3".equalsIgnoreCase(targetLayout)) {
+                layoutLabel = "Khung ảnh (Strip 3)";
+            } else {
+                layoutLabel = "Khung ảnh (Tất cả bố cục)";
+            }
+            holder.tvType.setText(layoutLabel);
+
             holder.tvPrice.setText(frame.getPriceInCoins() + " Xu");
             Glide.with(holder.itemView)
                     .load(resolveImageModel(holder.itemView, frame.getImageUrl()))
