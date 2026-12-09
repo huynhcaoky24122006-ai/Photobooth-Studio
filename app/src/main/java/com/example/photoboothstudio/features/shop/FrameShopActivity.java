@@ -161,6 +161,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                         rvShop.setVisibility(View.VISIBLE);
                         tvMessage.setVisibility(View.GONE);
                     }
+                    @Override public void onPersistenceError(String message) {}
                     @Override public void onError(@NonNull String message) { showMessage(message); }
                 });
             }

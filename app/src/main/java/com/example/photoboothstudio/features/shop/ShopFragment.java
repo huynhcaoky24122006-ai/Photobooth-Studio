@@ -115,6 +115,11 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                     }
 
                     @Override
+                    public void onPersistenceError(String message) {
+                        // Vẫn hiển thị dữ liệu remote/cache thành công, chỉ log persistence warning
+                    }
+
+                    @Override
                     public void onError(@NonNull String message) {
                         if (!isAdded()) return;
                         showMessage(message);

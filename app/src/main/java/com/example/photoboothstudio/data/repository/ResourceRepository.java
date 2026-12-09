@@ -3,6 +3,7 @@ package com.example.photoboothstudio.data.repository;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
 
@@ -20,15 +21,19 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ResourceRepository {
+    private static final String TAG = "ResourceRepository";
+
     public interface ResourceCallback<T> {
         void onCacheLoaded(T data);
         void onRemoteUpdated(T data);
         void onRefreshError(String message);
+        void onPersistenceError(String message);
         void onError(String message);
     }
 
     public interface ResourcesCallback {
         void onSuccess(@NonNull List<Frame> frames, @NonNull List<Sticker> stickers);
+        void onPersistenceError(String message);
         void onError(@NonNull String message);
     }
 
@@ -79,14 +84,28 @@ public class ResourceRepository {
                     if (remoteTerminalCalled.getAndSet(true)) return;
                     final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
                     executor.execute(() -> {
+                        boolean persistenceSuccess = true;
+                        String persistenceError = null;
                         try {
                             AppDatabase db = AppDatabase.getInstance(appContext);
                             db.runInTransaction(() -> {
                                 db.frameDao().clearAllFrames();
                                 db.frameDao().insertFrames(FrameMapper.toEntityList(remote));
                             });
-                        } catch (Exception ignored) { }
-                        mainHandler.post(() -> callback.onRemoteUpdated(remote));
+                        } catch (Exception e) {
+                            persistenceSuccess = false;
+                            persistenceError = e.getMessage();
+                            Log.e(TAG, "Room persistence error (frames): " + persistenceError, e);
+                        }
+
+                        final boolean success = persistenceSuccess;
+                        final String err = persistenceError;
+                        mainHandler.post(() -> {
+                            callback.onRemoteUpdated(remote);
+                            if (!success) {
+                                callback.onPersistenceError(err != null ? err : "Lỗi lưu cache Frame.");
+                            }
+                        });
                     });
                 }
                 @Override public void onError(@NonNull String message) {
@@ -141,14 +160,28 @@ public class ResourceRepository {
                     if (remoteTerminalCalled.getAndSet(true)) return;
                     final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
                     executor.execute(() -> {
+                        boolean persistenceSuccess = true;
+                        String persistenceError = null;
                         try {
                             AppDatabase db = AppDatabase.getInstance(appContext);
                             db.runInTransaction(() -> {
                                 db.stickerDao().clearAllStickers();
                                 db.stickerDao().insertStickers(StickerMapper.toEntityList(remote));
                             });
-                        } catch (Exception ignored) { }
-                        mainHandler.post(() -> callback.onRemoteUpdated(remote));
+                        } catch (Exception e) {
+                            persistenceSuccess = false;
+                            persistenceError = e.getMessage();
+                            Log.e(TAG, "Room persistence error (stickers): " + persistenceError, e);
+                        }
+
+                        final boolean success = persistenceSuccess;
+                        final String err = persistenceError;
+                        mainHandler.post(() -> {
+                            callback.onRemoteUpdated(remote);
+                            if (!success) {
+                                callback.onPersistenceError(err != null ? err : "Lỗi lưu cache Sticker.");
+                            }
+                        });
                     });
                 }
                 @Override public void onError(@NonNull String message) {
@@ -187,6 +220,8 @@ public class ResourceRepository {
         boolean framesSucceeded = false;
         boolean stickersSucceeded = false;
         boolean completed = false;
+        boolean framesPersistenceFailed = false;
+        boolean stickersPersistenceFailed = false;
         String framesError = null;
         String stickersError = null;
     }
@@ -201,21 +236,25 @@ public class ResourceRepository {
             @Override public void onSuccess(List<Frame> frames) {
                 if (frameTerminal.getAndSet(true)) return;
                 final List<Frame> remote = frames == null ? new ArrayList<>() : frames;
-                // Wait for Room transaction to complete before marking done
                 executor.execute(() -> {
+                    boolean persistenceSuccess = true;
                     try {
                         AppDatabase db = AppDatabase.getInstance(appContext);
                         db.runInTransaction(() -> {
                             db.frameDao().clearAllFrames();
                             db.frameDao().insertFrames(FrameMapper.toEntityList(remote));
                         });
-                    } catch (Exception ignored) { }
+                    } catch (Exception e) {
+                        persistenceSuccess = false;
+                        Log.e(TAG, "Refresh Room persistence error (frames): " + e.getMessage(), e);
+                    }
 
                     Runnable actionToRun = null;
                     synchronized (state.lock) {
                         state.frames = remote;
                         state.framesDone = true;
                         state.framesSucceeded = true;
+                        state.framesPersistenceFailed = !persistenceSuccess;
                         if (state.stickersDone && !state.completed) {
                             state.completed = true;
                             actionToRun = () -> dispatchRefreshCompletion(state, callback);
@@ -259,21 +298,25 @@ public class ResourceRepository {
             @Override public void onSuccess(List<Sticker> stickers) {
                 if (stickerTerminal.getAndSet(true)) return;
                 final List<Sticker> remote = stickers == null ? new ArrayList<>() : stickers;
-                // Wait for Room transaction to complete before marking done
                 executor.execute(() -> {
+                    boolean persistenceSuccess = true;
                     try {
                         AppDatabase db = AppDatabase.getInstance(appContext);
                         db.runInTransaction(() -> {
                             db.stickerDao().clearAllStickers();
                             db.stickerDao().insertStickers(StickerMapper.toEntityList(remote));
                         });
-                    } catch (Exception ignored) { }
+                    } catch (Exception e) {
+                        persistenceSuccess = false;
+                        Log.e(TAG, "Refresh Room persistence error (stickers): " + e.getMessage(), e);
+                    }
 
                     Runnable actionToRun = null;
                     synchronized (state.lock) {
                         state.stickers = remote;
                         state.stickersDone = true;
                         state.stickersSucceeded = true;
+                        state.stickersPersistenceFailed = !persistenceSuccess;
                         if (state.framesDone && !state.completed) {
                             state.completed = true;
                             actionToRun = () -> dispatchRefreshCompletion(state, callback);
@@ -316,6 +359,9 @@ public class ResourceRepository {
     private void dispatchRefreshCompletion(@NonNull RefreshState state, @NonNull ResourcesCallback callback) {
         if (state.framesSucceeded || state.stickersSucceeded || !state.frames.isEmpty() || !state.stickers.isEmpty()) {
             callback.onSuccess(state.frames, state.stickers);
+            if (state.framesPersistenceFailed || state.stickersPersistenceFailed) {
+                callback.onPersistenceError("Lỗi lưu cache một phần tài nguyên vào Room.");
+            }
         } else {
             String err = state.framesError != null ? state.framesError : (state.stickersError != null ? state.stickersError : "Không thể tải tài nguyên.");
             callback.onError(err);

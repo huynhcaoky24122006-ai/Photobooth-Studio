@@ -234,6 +234,11 @@ public class EditorActivity extends AppCompatActivity {
                 finishResourcesLoading();
             }
 
+            @Override public void onPersistenceError(String message) {
+                if (isFinishing() || isDestroyed()) return;
+                finishResourcesLoading();
+            }
+
             @Override public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
@@ -294,6 +299,11 @@ public class EditorActivity extends AppCompatActivity {
             }
 
             @Override public void onRefreshError(String message) {
+                if (isFinishing() || isDestroyed()) return;
+                finishResourcesLoading();
+            }
+
+            @Override public void onPersistenceError(String message) {
                 if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
             }
