@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_btn_checkin"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <!-- Thanh kéo BottomSheet -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="#D1D5DB" />
+
+    <!-- Preview Hình Ảnh Lớn -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        app:cardBackgroundColor="#F8F9FA"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/card_stroke_subtle"
+        app:strokeWidth="1dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/ivDetailPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Xem trước tài nguyên"
+                android:padding="12dp"
+                android:scaleType="fitCenter" />
+
+            <!-- VIP Badge -->
+            <TextView
+                android:id="@+id/tvDetailVipBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="12dp"
+                android:background="@drawable/bg_badge_role"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:text="VIP"
+                android:textColor="@color/vip_gold"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- Owned Badge -->
+            <TextView
+                android:id="@+id/tvDetailOwnedBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="12dp"
+                android:background="@drawable/bg_btn_checkin"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:text="Đã sở hữu"
+                android:textColor="@color/deep_teal"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Tên tài nguyên -->
+    <TextView
+        android:id="@+id/tvDetailName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:textColor="@color/deep_teal"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <!-- Loại tài nguyên & Chủ đề -->
+    <TextView
+        android:id="@+id/tvDetailType"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/muted_sage"
+        android:textSize="14sp" />
+
+    <!-- Bố cục tương thích (Dành riêng cho Frame) -->
+    <TextView
+        android:id="@+id/tvDetailLayoutInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="#12245A68"
+        android:padding="10dp"
+        android:textColor="@color/deep_teal"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <!-- Giá Xu -->
+    <TextView
+        android:id="@+id/tvDetailPrice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textColor="@color/coral_pink"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <!-- Nút Mua ngay -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnDetailBuy"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="16dp"
+        android:text="Mua ngay"
+        android:textAllCaps="false"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        app:backgroundTint="@color/coral_pink"
+        app:cornerRadius="16dp" />
+
+</LinearLayout>
