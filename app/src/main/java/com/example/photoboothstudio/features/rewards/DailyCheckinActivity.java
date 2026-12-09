@@ -154,7 +154,8 @@ public class DailyCheckinActivity extends AppCompatActivity {
         coinManager.hasClaimedToday(uid, new FirestoreHelper.FirestoreCallback<Boolean>() {
             @Override public void onSuccess(Boolean claimed) {
                 claimedToday = Boolean.TRUE.equals(claimed);
-                btnClaim.setEnabled(true);
+                btnClaim.setEnabled(!claimedToday);
+                btnClaim.setAlpha(claimedToday ? 0.5f : 1f);
                 if (claimedToday) {
                     btnClaim.setText("Hôm nay đã điểm danh");
                     tvTodayReward.setText("Đã điểm danh hôm nay");
@@ -212,22 +213,18 @@ public class DailyCheckinActivity extends AppCompatActivity {
     }
 
     private void claimReward() {
-        if (uid == null) return;
-
-        if (claimedToday) {
-            CustomAlertDialog.showWarning(DailyCheckinActivity.this, "Đã điểm danh",
-                    "Hôm nay bạn đã điểm danh nhận xu rồi. Hãy quay lại vào ngày mai để tiếp tục chuỗi streak nhé!");
-            return;
-        }
+        if (uid == null || claimedToday) return;
 
         btnClaim.setEnabled(false);
+        btnClaim.setAlpha(0.5f);
         progressLoading.setVisibility(View.VISIBLE);
         coinManager.claimDailyReward(uid, new FirestoreHelper.FirestoreCallback<FirestoreHelper.DailyRewardResult>() {
             @Override public void onSuccess(FirestoreHelper.DailyRewardResult result) {
                 progressLoading.setVisibility(View.GONE);
-                btnClaim.setEnabled(true);
-                btnClaim.setText("Hôm nay đã điểm danh");
                 claimedToday = true;
+                btnClaim.setEnabled(false);
+                btnClaim.setAlpha(0.5f);
+                btnClaim.setText("Hôm nay đã điểm danh");
                 currentStreak = result.streak;
                 tvStatus.setText("Nhận " + result.rewardCoins + " Xu | Số dư: "
                         + result.newBalance + " | Day " + (result.dayIndex + 1)
@@ -243,15 +240,18 @@ public class DailyCheckinActivity extends AppCompatActivity {
             }
             @Override public void onError(@NonNull String message) {
                 progressLoading.setVisibility(View.GONE);
-                btnClaim.setEnabled(true);
-                if (message != null && (message.contains("đã điểm danh") || message.contains("ALREADY_EXISTS"))) {
+                if (message != null && (message.contains("đã điểm danh") || message.contains("ALREADY_EXISTS") || message.contains("already"))) {
                     claimedToday = true;
+                    btnClaim.setEnabled(false);
+                    btnClaim.setAlpha(0.5f);
                     btnClaim.setText("Hôm nay đã điểm danh");
                     tvStatus.setText("Hôm nay đã điểm danh | Streak: " + currentStreak + " ngày");
                     CustomAlertDialog.showWarning(DailyCheckinActivity.this, "Đã điểm danh",
                             "Hôm nay bạn đã điểm danh nhận xu rồi. Hãy quay lại vào ngày mai nhé!");
                     loadHistory();
                 } else {
+                    btnClaim.setEnabled(true);
+                    btnClaim.setAlpha(1f);
                     tvStatus.setText(message);
                     CustomAlertDialog.showWarning(DailyCheckinActivity.this, "Thông báo", message);
                 }
