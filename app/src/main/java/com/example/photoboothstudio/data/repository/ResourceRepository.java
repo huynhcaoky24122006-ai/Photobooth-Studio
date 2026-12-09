@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ResourceRepository {
     public interface ResourceCallback<T> {
@@ -52,6 +53,8 @@ public class ResourceRepository {
     }
 
     public void getFrames(@NonNull ResourceCallback<List<Frame>> callback) {
+        final AtomicBoolean cacheEmitted = new AtomicBoolean(false);
+
         // 1. Load cache first
         executor.execute(() -> {
             List<Frame> cached;
@@ -62,6 +65,7 @@ public class ResourceRepository {
             }
             final List<Frame> result = cached;
             if (!result.isEmpty()) {
+                cacheEmitted.set(true);
                 mainHandler.post(() -> callback.onSuccess(result));
             }
         });
@@ -91,9 +95,9 @@ public class ResourceRepository {
                     }
                     final List<Frame> fallback = cached;
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty()) {
+                        if (fallback.isEmpty() && !cacheEmitted.get()) {
                             callback.onError(message);
-                        } else {
+                        } else if (!fallback.isEmpty() && !cacheEmitted.get()) {
                             callback.onSuccess(fallback);
                         }
                     });
@@ -103,6 +107,8 @@ public class ResourceRepository {
     }
 
     public void getStickers(@NonNull ResourceCallback<List<Sticker>> callback) {
+        final AtomicBoolean cacheEmitted = new AtomicBoolean(false);
+
         // 1. Load cache first
         executor.execute(() -> {
             List<Sticker> cached;
@@ -113,6 +119,7 @@ public class ResourceRepository {
             }
             final List<Sticker> result = cached;
             if (!result.isEmpty()) {
+                cacheEmitted.set(true);
                 mainHandler.post(() -> callback.onSuccess(result));
             }
         });
@@ -142,9 +149,9 @@ public class ResourceRepository {
                     }
                     final List<Sticker> fallback = cached;
                     mainHandler.post(() -> {
-                        if (fallback.isEmpty()) {
+                        if (fallback.isEmpty() && !cacheEmitted.get()) {
                             callback.onError(message);
-                        } else {
+                        } else if (!fallback.isEmpty() && !cacheEmitted.get()) {
                             callback.onSuccess(fallback);
                         }
                     });
@@ -159,7 +166,7 @@ public class ResourceRepository {
         final List<Sticker>[] stickersHolder = new List[1];
         final boolean[] framesDone = {false};
         final boolean[] stickersDone = {false};
-        final boolean[] hasError = {false};
+        final AtomicBoolean completed = new AtomicBoolean(false);
 
         firestore.getAllFrames(new FirestoreHelper.FirestoreCallback<List<Frame>>() {
             @Override public void onSuccess(List<Frame> frames) {
@@ -167,13 +174,12 @@ public class ResourceRepository {
                 synchronized (framesHolder) {
                     framesHolder[0] = remote;
                     framesDone[0] = true;
-                    if (stickersDone[0] && !hasError[0]) {
+                    if (stickersDone[0] && !completed.getAndSet(true)) {
                         callback.onSuccess(framesHolder[0], stickersHolder[0]);
                     }
                 }
             }
             @Override public void onError(@NonNull String message) {
-                // Fallback to cache if remote fails
                 executor.execute(() -> {
                     List<Frame> cached;
                     try {
@@ -184,13 +190,12 @@ public class ResourceRepository {
                     synchronized (framesHolder) {
                         framesHolder[0] = cached;
                         framesDone[0] = true;
-                        if (cached.isEmpty()) {
-                            hasError[0] = true;
-                            callback.onError(message);
-                            return;
-                        }
-                        if (stickersDone[0] && !hasError[0]) {
-                            callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                        if (stickersDone[0] && !completed.getAndSet(true)) {
+                            if (framesHolder[0].isEmpty() && stickersHolder[0].isEmpty()) {
+                                callback.onError(message);
+                            } else {
+                                callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                            }
                         }
                     }
                 });
@@ -203,8 +208,8 @@ public class ResourceRepository {
                 synchronized (stickersHolder) {
                     stickersHolder[0] = remote;
                     stickersDone[0] = true;
-                    if (framesDone[0] && !hasError[0]) {
-                        callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                    if (framesDone[0] && !completed.getAndSet(true)) {
+                        callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]);
                     }
                 }
             }
@@ -219,13 +224,12 @@ public class ResourceRepository {
                     synchronized (stickersHolder) {
                         stickersHolder[0] = cached;
                         stickersDone[0] = true;
-                        if (cached.isEmpty()) {
-                            hasError[0] = true;
-                            callback.onError(message);
-                            return;
-                        }
-                        if (framesDone[0] && !hasError[0]) {
-                            callback.onSuccess(framesHolder[0], stickersHolder[0]);
+                        if (framesDone[0] && !completed.getAndSet(true)) {
+                            if (framesHolder[0] != null && framesHolder[0].isEmpty() && stickersHolder[0].isEmpty()) {
+                                callback.onError(message);
+                            } else {
+                                callback.onSuccess(framesHolder[0] != null ? framesHolder[0] : new ArrayList<>(), stickersHolder[0]);
+                            }
                         }
                     }
                 });
