@@ -213,6 +213,7 @@ public class EditorActivity extends AppCompatActivity {
 
         ResourceRepository.getInstance(this).getFrames(new ResourceRepository.ResourceCallback<List<Frame>>() {
             @Override public void onSuccess(List<Frame> remoteFrames) {
+                if (isFinishing() || isDestroyed()) return;
                 frames.clear();
                 frames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
                 frames.addAll(remoteFrames);
@@ -220,6 +221,7 @@ public class EditorActivity extends AppCompatActivity {
                 finishResourcesLoading();
             }
             @Override public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
                 Toast.makeText(EditorActivity.this, "Không tải được khung: " + message, Toast.LENGTH_SHORT).show();
             }
@@ -267,6 +269,8 @@ public class EditorActivity extends AppCompatActivity {
         stickerList.removeAllViews();
         ResourceRepository.getInstance(this).getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
             @Override public void onSuccess(List<Sticker> stickers) {
+                if (isFinishing() || isDestroyed()) return;
+                stickerList.removeAllViews();
                 for (Sticker sticker : stickers) {
                     FrameLayout thumbnailRoot = new FrameLayout(EditorActivity.this);
                     int size = dp(70);
@@ -327,6 +331,7 @@ public class EditorActivity extends AppCompatActivity {
                 finishResourcesLoading();
             }
             @Override public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
                 finishResourcesLoading();
                 Toast.makeText(EditorActivity.this, "Không tải được sticker: " + message, Toast.LENGTH_SHORT).show();
             }
@@ -376,9 +381,19 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
-        if (ownedIds != null && ownedIds.contains(resourceId)) return true;
-        if (priceInCoins <= 0) return true;
-        if (isVipResource) return currentUser != null && currentUser.isVIP();
+        // 1. Đã sở hữu tài nguyên
+        if (ownedIds != null && ownedIds.contains(resourceId)) {
+            return true;
+        }
+        // 2. Tài nguyên VIP: bắt buộc phải là VIP
+        if (isVipResource) {
+            return currentUser != null && currentUser.isVIP();
+        }
+        // 3. Tài nguyên không phải VIP và miễn phí
+        if (priceInCoins <= 0) {
+            return true;
+        }
+        // 4. Trả phí chưa sở hữu
         return false;
     }
 
@@ -435,7 +450,7 @@ public class EditorActivity extends AppCompatActivity {
         int viewWidth = canvasContainer.getWidth();
         int viewHeight = canvasContainer.getHeight();
         if (viewWidth <= 0 || viewHeight <= 0) {
-            Toast.makeText(this, "Vùng ảnh chưa sẵn sàng, vui lòng thử lại.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Vùng ảnh chưa sẵn sàng, vui lòng thử lại.", Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -499,8 +514,17 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
         FirestoreHelper.getInstance().getUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
-            @Override public void onSuccess(User user) { currentUser = user; }
-            @Override public void onError(@NonNull String message) { currentUser = null; }
+            @Override public void onSuccess(User user) {
+                if (isFinishing() || isDestroyed()) return;
+                currentUser = user;
+                // Refresh frame list and sticker list UI with updated ownership & VIP state
+                setupFrameList();
+                setupStickerList();
+            }
+            @Override public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
+                currentUser = null;
+            }
         });
     }
 }
