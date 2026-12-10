@@ -119,10 +119,10 @@ public class PhotoRepository {
         final String storagePath = FirebaseStorageHelper.memberPhotoPath(uid, photoId);
         final Uri localUri = Uri.fromFile(new File(localImagePath));
 
-        storageHelper.uploadFile(localUri, storagePath, new FirebaseStorageHelper.UploadCallback() {
+        storageHelper.uploadMemberPhoto(localUri, storagePath, uid, isPrivate, new FirebaseStorageHelper.UploadCallback() {
             @Override
             public void onSuccess(@NonNull String downloadUrl, @NonNull String uploadedPath) {
-                final Photo photo = new Photo(photoId, downloadUrl, System.currentTimeMillis(),
+                final Photo photo = new Photo(photoId, null, System.currentTimeMillis(),
                         uid, isPrivate, uploadedPath);
                 firestoreHelper.savePhoto(photo, new FirestoreHelper.FirestoreCallback<Void>() {
                     @Override
@@ -254,8 +254,10 @@ public class PhotoRepository {
     // ==================== ĐỔI QUYỀN RIÊNG TƯ ====================
 
     /**
-     * Đổi trạng thái riêng tư của ảnh: cập nhật Firestore rồi cache Room.
-     * Trả về bản Photo mới (không sửa trực tiếp đối tượng truyền vào).
+     * Đổi quyền riêng tư: Storage metadata được cập nhật trước, Firestore metadata sau.
+     * - Storage thất bại: không chạm Firestore/Room.
+     * - Firestore thất bại: rollback Storage về trạng thái cũ, không đổi Room.
+     * Room chỉ cập nhật sau khi cả hai bước thành công.
      */
     public void setPhotoPrivate(@NonNull Photo photo, boolean isPrivate,
                                 @NonNull RepoCallback<Photo> callback) {
@@ -268,21 +270,54 @@ public class PhotoRepository {
             callback.onError(MSG_NOT_OWNER);
             return;
         }
+        if (photo.isPrivate() == isPrivate) {
+            callback.onSuccess(photo);
+            return;
+        }
 
-        firestoreHelper.setPhotoPrivate(photo.getId(), isPrivate,
-                new FirestoreHelper.FirestoreCallback<Void>() {
+        final String storagePath = resolveStoragePath(photo);
+        final boolean previousPrivate = photo.isPrivate();
+
+        storageHelper.updatePrivacy(storagePath, isPrivate,
+                new FirebaseStorageHelper.DeleteCallback() {
                     @Override
-                    public void onSuccess(Void result) {
-                        Photo updated = new Photo(photo.getId(), photo.getPhotoUrl(),
-                                photo.getCreatedAt(), photo.getOwnerId(), isPrivate,
-                                photo.getStoragePath());
-                        cacheLocally(updated);
-                        callback.onSuccess(updated);
+                    public void onSuccess() {
+                        firestoreHelper.setPhotoPrivate(photo.getId(), isPrivate,
+                                new FirestoreHelper.FirestoreCallback<Void>() {
+                                    @Override
+                                    public void onSuccess(Void result) {
+                                        Photo updated = new Photo(photo.getId(), photo.getPhotoUrl(),
+                                                photo.getCreatedAt(), photo.getOwnerId(), isPrivate,
+                                                photo.getStoragePath());
+                                        cacheLocally(updated);
+                                        callback.onSuccess(updated);
+                                    }
+
+                                    @Override
+                                    public void onError(@NonNull String message) {
+                                        storageHelper.updatePrivacy(storagePath, previousPrivate,
+                                                new FirebaseStorageHelper.DeleteCallback() {
+                                                    @Override
+                                                    public void onSuccess() {
+                                                        callback.onError("Không đồng bộ được quyền ảnh vào Firestore. "
+                                                                + "Storage đã được rollback. Vui lòng thử lại. " + message);
+                                                    }
+
+                                                    @Override
+                                                    public void onError(@NonNull String rollbackError) {
+                                                        callback.onError("Không đồng bộ được quyền ảnh. Firestore thất bại: "
+                                                                + message + " Rollback Storage thất bại: " + rollbackError
+                                                                + ". Vui lòng thử lại.");
+                                                    }
+                                                });
+                                    }
+                                });
                     }
 
                     @Override
                     public void onError(@NonNull String message) {
-                        callback.onError(message);
+                        callback.onError("Không cập nhật được quyền riêng tư trên Storage. "
+                                + "Firestore và Room không đổi. Vui lòng thử lại. " + message);
                     }
                 });
     }

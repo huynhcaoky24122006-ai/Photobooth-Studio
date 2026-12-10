@@ -271,6 +271,40 @@ public class AuthRepository {
         syncFromRemote(uid, false, callback);
     }
 
+    /**
+     * Lắng nghe Realtime hồ sơ người dùng từ Firestore. Khi Xu, VIP hay tài sản thay đổi,
+     * tự động lưu vào Room/Session và trả về callback để UI nhảy số tức thì.
+     */
+    public com.google.firebase.firestore.ListenerRegistration listenCurrentUser(@NonNull RepoCallback<User> callback) {
+        String uid = authHelper.getCurrentUid();
+        if (uid == null) {
+            callback.onError("Bạn chưa đăng nhập.");
+            return null;
+        }
+        return firestoreHelper.listenUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
+            @Override
+            public void onSuccess(@Nullable User remote) {
+                if (remote == null) {
+                    forceLogout();
+                    callback.onError("Tài khoản không còn tồn tại.");
+                    return;
+                }
+                normalize(remote, uid, null);
+                if (remote.isLocked()) {
+                    forceLogout();
+                    callback.onError(MSG_LOCKED);
+                    return;
+                }
+                persistSession(remote, callback);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                useCachedUser(uid, message, callback);
+            }
+        });
+    }
+
     private void syncFromRemote(@NonNull String uid, boolean fallbackToCache,
                                 @NonNull RepoCallback<User> callback) {
         firestoreHelper.getUser(uid, new FirestoreHelper.FirestoreCallback<User>() {

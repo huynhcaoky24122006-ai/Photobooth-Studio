@@ -1,0 +1,60 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && 'admin' in request.auth.token && request.auth.token.admin == true;
+    }
+
+    function validMemberPhotoCreate(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size >= 1
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.metadata.ownerId == uid
+        && request.resource.metadata.private in ['true', 'false'];
+    }
+
+    match /photos/{uid}/{photoId} {
+      allow read: if signedIn() && (
+        isAdmin()
+        || request.auth.uid == uid
+        || resource.metadata.private == 'false'
+      );
+
+      allow create: if validMemberPhotoCreate(uid);
+
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size >= 1
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.metadata.ownerId == uid
+        && request.resource.metadata.private in ['true', 'false'];
+
+      allow delete: if signedIn()
+        && (request.auth.uid == uid || isAdmin());
+    }
+
+    match /frames/{frameId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /stickers/{stickerId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /guest-temp/{file=**} {
+      allow read, write: if false;
+    }
+  }
+}

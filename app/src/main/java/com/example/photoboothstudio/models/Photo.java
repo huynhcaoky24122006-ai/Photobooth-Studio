@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.models;
 
+import com.google.firebase.firestore.PropertyName;
+
 import java.io.Serializable;
 
 /**
@@ -66,10 +68,12 @@ public class Photo implements Serializable {
         this.ownerId = ownerId;
     }
 
+    @PropertyName("private")
     public boolean isPrivate() {
         return isPrivate;
     }
 
+    @PropertyName("private")
     public void setPrivate(boolean aPrivate) {
         isPrivate = aPrivate;
     }
@@ -81,4 +85,8 @@ public class Photo implements Serializable {
     public void setStoragePath(String storagePath) {
         this.storagePath = storagePath;
     }
+
+    // Migration: dữ liệu cũ có thể chỉ có photoUrl; dữ liệu mới lưu storagePath và để photoUrl trống/null.
+    // storagePath là nguồn chuẩn để tải bằng Firebase Storage SDK; không tạo download URL mới.
+
 }

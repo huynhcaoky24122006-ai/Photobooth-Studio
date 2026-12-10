@@ -11,12 +11,12 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.repository.AuthRepository;
 import com.example.photoboothstudio.features.admin.DashboardActivity;
 import com.example.photoboothstudio.features.camera.CameraActivity;
-import com.example.photoboothstudio.features.member.ProfileActivity;
 import com.example.photoboothstudio.models.User;
 import com.google.android.material.button.MaterialButton;
 
@@ -101,7 +101,7 @@ public class WelcomeActivity extends AppCompatActivity {
         } else if ("GUEST".equalsIgnoreCase(user.getRole())) {
             intent = new Intent(WelcomeActivity.this, CameraActivity.class);
         } else {
-            intent = new Intent(WelcomeActivity.this, ProfileActivity.class);
+            intent = new Intent(WelcomeActivity.this, MainActivity.class);
         }
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);

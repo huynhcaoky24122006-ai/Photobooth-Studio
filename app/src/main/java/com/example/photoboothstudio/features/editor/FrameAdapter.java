@@ -29,13 +29,21 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         void onFrameSelected(Frame frame);
     }
 
+    public interface LockEvaluator {
+        boolean isLocked(@NonNull Frame frame);
+    }
+
     private final List<Frame> frames;
     private final OnFrameSelectedListener listener;
+    private final LockEvaluator lockEvaluator;
     private int selectedPosition;
 
-    public FrameAdapter(List<Frame> frames, OnFrameSelectedListener listener) {
+    public FrameAdapter(List<Frame> frames,
+                        OnFrameSelectedListener listener,
+                        @NonNull LockEvaluator lockEvaluator) {
         this.frames = frames;
         this.listener = listener;
+        this.lockEvaluator = lockEvaluator;
     }
 
     @NonNull
@@ -52,9 +60,14 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         Context context = holder.itemView.getContext();
 
         holder.tvName.setText(frame.getName());
+        Object model = resolveFrameModel(context, frame.getImageUrl());
         Glide.with(context)
-                .load(resolveDrawable(context, frame.getImageUrl()))
+                .load(model)
+                .placeholder(R.drawable.ic_frame_none)
+                .error(R.drawable.ic_frame_none)
                 .into(holder.imgPreview);
+        holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
+        holder.ivLock.setVisibility(lockEvaluator.isLocked(frame) ? View.VISIBLE : View.GONE);
 
         boolean selected = position == selectedPosition;
         holder.card.setStrokeWidth(dp(context, selected ? 3 : 1));
@@ -81,12 +94,10 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         return frames.size();
     }
 
-    private static int resolveDrawable(Context context, String drawableName) {
-        if (TextUtils.isEmpty(drawableName)) {
-            return R.drawable.ic_frame_none;
-        }
-        int resId = context.getResources()
-                .getIdentifier(drawableName, "drawable", context.getPackageName());
+    private static Object resolveFrameModel(Context context, String imageUrl) {
+        if (TextUtils.isEmpty(imageUrl)) return R.drawable.ic_frame_none;
+        if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) return imageUrl;
+        int resId = context.getResources().getIdentifier(imageUrl, "drawable", context.getPackageName());
         return resId != 0 ? resId : R.drawable.ic_frame_none;
     }
 
@@ -97,13 +108,17 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
     static class FrameViewHolder extends RecyclerView.ViewHolder {
         final MaterialCardView card;
         final ImageView imgPreview;
+        final ImageView ivLock;
         final TextView tvName;
+        final TextView tvVipBadge;
 
         FrameViewHolder(@NonNull View itemView) {
             super(itemView);
             card = itemView.findViewById(R.id.cardFrame);
             imgPreview = itemView.findViewById(R.id.imgFrame);
+            ivLock = itemView.findViewById(R.id.ivLock);
             tvName = itemView.findViewById(R.id.tvFrameName);
+            tvVipBadge = itemView.findViewById(R.id.tvVipBadge);
         }
     }
 }

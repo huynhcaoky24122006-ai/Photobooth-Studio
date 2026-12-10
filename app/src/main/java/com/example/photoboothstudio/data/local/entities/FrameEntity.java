@@ -1,7 +1,9 @@
 package com.example.photoboothstudio.data.local.entities;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
+import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
 import java.util.Objects;
@@ -9,12 +11,10 @@ import java.util.Objects;
 /**
  * Bản ghi khung ảnh trong bảng frames của Room.
  * Các trường tương ứng với model Frame để FrameMapper chuyển đổi dữ liệu.
- * Lưu URL ảnh PNG, không lưu dữ liệu Bitmap trong database.
  */
 @Entity(tableName = "frames")
 public class FrameEntity {
 
-    // Giữ cùng ID khung ảnh giữa dữ liệu cục bộ và cloud.
     @PrimaryKey
     @NonNull
     private String id;
@@ -22,22 +22,28 @@ public class FrameEntity {
     private String name;
     private String imageUrl;
     private boolean isVIP;
-
-    // Giá mua bằng Xu; giá 0 không thay thế việc kiểm tra quyền VIP.
     private int priceInCoins;
-
-    // Danh mục/chủ đề của khung ảnh, ví dụ Vintage, Cute hoặc Event.
     private String category;
 
-    // Room sử dụng constructor đầy đủ để khôi phục bản ghi từ database.
+    @NonNull
+    @ColumnInfo(name = "targetLayout", defaultValue = "'ALL'")
+    private String targetLayout = "ALL";
+
     public FrameEntity(@NonNull String id, String name, String imageUrl,
-                       boolean isVIP, int priceInCoins, String category) {
+                       boolean isVIP, int priceInCoins, String category, @NonNull String targetLayout) {
         this.id = Objects.requireNonNull(id, "Frame ID must not be null");
         this.name = name;
         this.imageUrl = imageUrl;
         this.isVIP = isVIP;
         this.priceInCoins = priceInCoins;
         this.category = category;
+        setTargetLayout(targetLayout);
+    }
+
+    @Ignore
+    public FrameEntity(@NonNull String id, String name, String imageUrl,
+                       boolean isVIP, int priceInCoins, String category) {
+        this(id, name, imageUrl, isVIP, priceInCoins, category, "ALL");
     }
 
     @NonNull
@@ -87,5 +93,14 @@ public class FrameEntity {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    @NonNull
+    public String getTargetLayout() {
+        return (targetLayout != null && !targetLayout.trim().isEmpty()) ? targetLayout.trim() : "ALL";
+    }
+
+    public void setTargetLayout(@NonNull String targetLayout) {
+        this.targetLayout = (targetLayout != null && !targetLayout.trim().isEmpty()) ? targetLayout.trim() : "ALL";
     }
 }
