@@ -2,7 +2,8 @@
   "name": "photobooth-security-rules-tests",
   "private": true,
   "scripts": {
-    "test": "node --test security-rules.test.js"
+    "test": "node --test security-rules.test.js",
+    "test:group3": "node --test --test-concurrency=1 group3-backend.test.js security-rules.test.js"
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

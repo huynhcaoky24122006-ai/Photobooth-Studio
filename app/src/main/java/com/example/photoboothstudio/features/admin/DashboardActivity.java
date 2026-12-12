@@ -1,54 +1,31 @@
 package com.example.photoboothstudio.features.admin;
 
 import android.content.Intent;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.TextView;
-import android.widget.LinearLayout;
+import com.google.firebase.firestore.AggregateSource;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-import com.example.photoboothstudio.data.repository.AuthRepository;
-import com.example.photoboothstudio.dialogs.CustomAlertDialog;
-import com.example.photoboothstudio.features.auth.WelcomeActivity;
-
-public class DashboardActivity extends AppCompatActivity {
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        // Giao diện tạm, sẽ thay bằng layout Dashboard thật sau
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(48, 48, 48, 48);
-
-        TextView tv = new TextView(this);
-        tv.setText("Admin Dashboard (đang xây dựng)");
-        tv.setTextSize(20);
-        tv.setGravity(Gravity.CENTER);
-
-        Button btnLogout = new Button(this);
-        btnLogout.setText("Đăng xuất");
-        btnLogout.setOnClickListener(v ->
-                CustomAlertDialog.showConfirm(this, "Đăng xuất",
-                        "Bạn có chắc muốn đăng xuất không?", "Đăng xuất", this::logout));
-
-        root.addView(tv);
-        root.addView(btnLogout);
-        setContentView(root, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT));
+public class DashboardActivity extends AdminActivity {
+    @Override protected void showAdminContent() {
+        content.removeAllViews();
+        label(content, "Quản trị Photobooth", 26);
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        Query members = db.collection("users").whereEqualTo("role", "MEMBER");
+        count("Thành viên", members);
+        count("Thành viên VIP", members.whereEqualTo("vip", true));
+        count("Khung ảnh", db.collection("frames"));
+        count("Sticker", db.collection("stickers"));
+        button(content, "Làm mới thống kê", this::showAdminContent);
+        button(content, "Quản lý thành viên", () -> startActivity(new Intent(this, UserMgmtActivity.class)));
+        button(content, "Đăng khung ảnh / sticker", () -> startActivity(new Intent(this, ResourceMgmtActivity.class)));
+        button(content, "Đăng xuất", this::logout);
     }
 
-    private void logout() {
-        AuthRepository.getInstance(this).logout();
-        Intent intent = new Intent(this, WelcomeActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
+    private void count(String title, Query query) {
+        TextView row = label(content, title + " · Đang tải…", 18);
+        query.count().get(AggregateSource.SERVER)
+                .addOnSuccessListener(result -> row.setText(title + " · " + result.getCount()))
+                .addOnFailureListener(error -> row.setText(title + " · Tải thất bại"));
     }
 }
