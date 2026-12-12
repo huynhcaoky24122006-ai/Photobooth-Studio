@@ -198,8 +198,11 @@ public class EditorActivity extends AppCompatActivity {
         }
 
         ViewGroup.LayoutParams params = canvasContainer.getLayoutParams();
-        params.width = Math.max(1, width);
-        params.height = Math.max(1, height);
+        width = Math.max(1, width);
+        height = Math.max(1, height);
+        if (params.width == width && params.height == height) return;
+        params.width = width;
+        params.height = height;
         canvasContainer.setLayoutParams(params);
     }
 

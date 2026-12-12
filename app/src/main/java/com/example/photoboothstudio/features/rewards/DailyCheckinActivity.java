@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.rewards;
 
+import com.example.photoboothstudio.utils.RoleManager;
+
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -64,6 +66,7 @@ public class DailyCheckinActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!RoleManager.requireMember(this)) return;
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_daily_checkin);
 

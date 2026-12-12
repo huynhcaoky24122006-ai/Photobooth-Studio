@@ -198,7 +198,7 @@ test("Guest-temp Storage and direct client reads/writes are denied", async () =>
   await assertFails(guestStorage.ref("guest-temp/test.jpg").getDownloadURL());
 });
 
-test("Firestore photo read allow/deny and Admin Storage custom claim", async () => {
+test("Firestore photo read allow/deny and Admin Storage role", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await context.firestore().collection("photos").doc("private-photo").set({
       id: "private-photo", ownerId: "memberA", private: true, createdAt: Date.now(),
@@ -213,6 +213,20 @@ test("Firestore photo read allow/deny and Admin Storage custom claim", async () 
   await assertFails(testEnv.authenticatedContext("memberB").firestore().collection("photos").doc("private-photo").get());
   await assertSucceeds(testEnv.authenticatedContext("memberB").firestore().collection("photos").doc("public-photo").get());
 
-  const adminStorage = testEnv.authenticatedContext("admin", { admin: true }).storage();
+  const adminStorage = testEnv.authenticatedContext("admin").storage();
   await assertSucceeds(adminStorage.ref("frames/admin-frame.png").put(jpegBytes(1024), { contentType: "image/jpeg" }));
+});
+
+test("Resource writes require an active Admin profile across both services", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc("lockedAdmin").set({role: "ADMIN", locked: true});
+  });
+  for (const context of [
+    testEnv.unauthenticatedContext(),
+    testEnv.authenticatedContext("memberA", { admin: true }),
+    testEnv.authenticatedContext("lockedAdmin", { admin: true }),
+  ]) {
+    await assertFails(context.firestore().doc("stickers/resource").set({ name: "Sticker" }));
+    await assertFails(context.storage().ref("stickers/resource.png").put(jpegBytes(10), {contentType: "image/png"}));
+  }
 });

@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.member;
 
+import com.example.photoboothstudio.utils.RoleManager;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.os.Bundle;
@@ -75,6 +77,7 @@ public class PhotoDetailActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!RoleManager.requireMember(this)) return;
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_photo_detail);
 
