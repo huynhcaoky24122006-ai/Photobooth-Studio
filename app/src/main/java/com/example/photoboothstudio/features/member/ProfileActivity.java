@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.member;
 
+import com.example.photoboothstudio.utils.RoleManager;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.ImageView;
@@ -47,6 +49,7 @@ public class ProfileActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!RoleManager.requireMember(this)) return;
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_profile);
 
@@ -72,6 +75,7 @@ public class ProfileActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (isFinishing()) return;
         startRealtimeUserListener();
     }
 

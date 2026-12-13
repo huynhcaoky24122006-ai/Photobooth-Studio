@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.shop;
 
+import com.example.photoboothstudio.utils.RoleManager;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -50,6 +52,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!RoleManager.requireMember(this)) return;
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_shop);
 

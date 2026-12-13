@@ -1,5 +1,7 @@
 package com.example.photoboothstudio;
 
+import com.example.photoboothstudio.utils.RoleManager;
+
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -53,6 +55,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!RoleManager.requireMember(this)) return;
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
@@ -128,7 +131,7 @@ public class MainActivity extends AppCompatActivity {
                     .add(R.id.fragmentContainer, profileFragment, "PROFILE")
                     .add(R.id.fragmentContainer, galleryFragment, "GALLERY").hide(galleryFragment)
                     .add(R.id.fragmentContainer, shopFragment, "SHOP").hide(shopFragment)
-                    .commit();
+                    .commitNow();
             activeFragment = profileFragment;
         } else {
             if (galleryFragment != null && galleryFragment.isVisible()) {

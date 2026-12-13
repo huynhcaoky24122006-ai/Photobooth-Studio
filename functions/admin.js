@@ -18,7 +18,7 @@ async function readAdminAndTarget(tx, adminUid, targetUid) {
   const adminSnap = await tx.get(adminRef);
   const targetSnap = await tx.get(targetRef);
 
-  if (!adminSnap.exists || adminSnap.get("role") !== "ADMIN") {
+  if (!adminSnap.exists || adminSnap.get("role") !== "ADMIN" || adminSnap.get("locked") === true) {
     throw new HttpsError("permission-denied", "Bạn không có quyền Admin.");
   }
   if (!targetSnap.exists) {

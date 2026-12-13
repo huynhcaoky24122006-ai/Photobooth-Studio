@@ -150,8 +150,18 @@ public class FirestoreHelper {
 
     /** Danh sách toàn bộ Member (cho màn Admin quản lý người dùng). */
     public void getAllMembers(@NonNull FirestoreCallback<List<User>> callback) {
-        fetchList(db.collection(COL_USERS).whereEqualTo(FIELD_ROLE, ROLE_MEMBER),
-                User.class, callback);
+        db.collection(COL_USERS).whereEqualTo(FIELD_ROLE, ROLE_MEMBER)
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .addOnSuccessListener(snapshot -> {
+                    List<User> members = new java.util.ArrayList<>();
+                    for (com.google.firebase.firestore.QueryDocumentSnapshot doc : snapshot) {
+                        User member = doc.toObject(User.class);
+                        member.setId(doc.getId());
+                        members.add(member);
+                    }
+                    callback.onSuccess(members);
+                })
+                .addOnFailureListener(error -> callback.onError(toMessage(error)));
     }
 
     // ==================== ADMIN OPERATIONS ====================

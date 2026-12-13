@@ -1,4 +1,5 @@
 const admin = require("firebase-admin");
+const { FieldValue } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 
 const REGION = "us-central1";
@@ -106,7 +107,7 @@ async function purchaseItem(request, collectionName, unlockedField, notFoundMess
     const newBalance = coins - price;
     tx.update(userRef, {
       coins: newBalance,
-      [unlockedField]: admin.firestore.FieldValue.arrayUnion(itemId),
+      [unlockedField]: FieldValue.arrayUnion(itemId),
     });
 
     return { success: true, newBalance, itemId };
