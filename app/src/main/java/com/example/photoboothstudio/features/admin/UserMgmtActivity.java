@@ -1,7 +1,10 @@
 package com.example.photoboothstudio.features.admin;
 
+import android.graphics.Typeface;
 import android.text.InputType;
+import android.view.Gravity;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModel;
@@ -15,6 +18,8 @@ public class UserMgmtActivity extends AdminActivity {
     private final FirestoreHelper api = FirestoreHelper.getInstance();
     private Actions actions;
     private int generation;
+
+    @Override protected String childScreenTitle() { return "Quản lý thành viên"; }
 
     public static class Actions extends ViewModel {
         final MutableLiveData<Boolean> busy = new MutableLiveData<>(false);
@@ -44,14 +49,23 @@ public class UserMgmtActivity extends AdminActivity {
     private void load() {
         int request = ++generation;
         content.removeAllViews();
-        label(content, "Quản lý thành viên", 26);
         if (Boolean.TRUE.equals(actions.busy.getValue())) {
             label(content, "Đang cập nhật…", 16);
             return;
         }
         if (!actions.result.isEmpty()) label(content, actions.result, 16);
-        button(content, "Làm mới", this::load);
-        TextView status = label(content, "Đang tải danh sách…", 16);
+        LinearLayout summary = new LinearLayout(this);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        TextView status = label(summary, "Đang tải danh sách…", 16);
+        status.setTypeface(null, Typeface.BOLD);
+        status.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView refresh = label(summary, "Làm mới", 14);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setMinHeight(dp(48));
+        refresh.setPadding(dp(12), 0, dp(4), 0);
+        refresh.setTypeface(null, Typeface.BOLD);
+        refresh.setOnClickListener(v -> load());
+        addBlock(content, summary, 0);
         api.getAllMembers(new FirestoreHelper.FirestoreCallback<List<User>>() {
             public void onSuccess(List<User> members) {
                 if (request != generation || !canAct()) return;
@@ -64,15 +78,41 @@ public class UserMgmtActivity extends AdminActivity {
 
     private void addMember(User member) {
         String who = member.getName() + " · " + member.getEmail();
-        label(content, who, 18);
-        label(content, member.getCoins() + " Xu · " + (member.isVIP() ? "VIP" : "Thường")
-                + " · " + (member.isLocked() ? "Đã khóa" : "Hoạt động"), 15);
-        button(content, "Thao tác với " + member.getName(), () -> {
+        LinearLayout card = column();
+        card.setBackground(shape(WHITE, 18, LINE));
+        card.setPadding(dp(14), dp(11), dp(14), dp(8));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout identity = column();
+        top.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
+        label(identity, member.getName(), 16).setTypeface(null, Typeface.BOLD);
+        label(identity, member.getEmail(), 13).setTextColor(MUTED);
+        TextView balance = label(top, member.getCoins() + " Xu", 13);
+        balance.setTypeface(null, Typeface.BOLD);
+        balance.setBackground(shape(PEACH, 10, 0));
+        balance.setPadding(dp(9), dp(5), dp(9), dp(5));
+        card.addView(top);
+
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        TextView state = label(bottom, (member.isVIP() ? "VIP" : "Thường")
+                + " · " + (member.isLocked() ? "Đã khóa" : "Hoạt động"), 13);
+        state.setTextColor(member.isLocked() ? 0xFFA23739 : MUTED);
+        state.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView manage = label(bottom, "Thao tác", 14);
+        manage.setTypeface(null, Typeface.BOLD);
+        manage.setMinHeight(dp(48));
+        manage.setPadding(dp(12), 0, 0, 0);
+        manage.setGravity(Gravity.CENTER);
+        manage.setContentDescription("Thao tác với " + member.getName());
+        manage.setOnClickListener(v -> {
             String[] choices = {member.isVIP() ? "Thu hồi VIP" : "Cấp VIP",
                     member.isLocked() ? "Mở khóa" : "Khóa tài khoản", "Cộng Xu"};
             new AlertDialog.Builder(this).setTitle(who).setItems(choices, (d, choice) ->
                     confirm(member, choices[choice], choice)).show();
         });
+        card.addView(bottom);
+        addBlock(content, card, 9);
     }
 
     private void confirm(User member, String action, int choice) {

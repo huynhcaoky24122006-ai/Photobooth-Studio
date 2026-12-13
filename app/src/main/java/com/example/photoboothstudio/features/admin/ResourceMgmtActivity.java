@@ -1,8 +1,11 @@
 package com.example.photoboothstudio.features.admin;
 
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -19,6 +22,7 @@ public class ResourceMgmtActivity extends AdminActivity {
     private RadioButton frame;
     private TextView status;
     private Button publish, choose;
+    private LinearLayout frameOptions;
     private final ActivityResultLauncher<String> picker = registerForActivityResult(
             new ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) upload.selected = uri;
@@ -31,42 +35,67 @@ public class ResourceMgmtActivity extends AdminActivity {
         upload = new ViewModelProvider(this).get(ResourceUpload.class);
     }
 
+    @Override protected String childScreenTitle() { return "Đăng tài nguyên"; }
+
     @Override protected void showAdminContent() {
         if (preview != null) { render(); return; }
-        label(content, "Đăng tài nguyên", 26);
+        LinearLayout details = column();
+        details.setBackground(shape(WHITE, 20, LINE));
+        details.setPadding(dp(16), dp(14), dp(16), dp(12));
+        addBlock(content, details, 0);
+        label(details, "Thông tin tài nguyên", 18).setTypeface(null, Typeface.BOLD);
         RadioGroup type = new RadioGroup(this);
         type.setOrientation(RadioGroup.HORIZONTAL);
-        frame = new RadioButton(this);
-        frame.setText("Khung ảnh");
-        RadioButton sticker = new RadioButton(this);
-        sticker.setText("Sticker");
-        type.addView(frame);
-        type.addView(sticker);
-        frame.setChecked(true);
-        content.addView(type);
-        name = field("Tên tài nguyên");
-        price = field("Giá Xu (0 nếu miễn phí)");
+        type.setBackground(shape(SAGE, 12, 0));
+        frame = addType(type, "Khung ảnh");
+        RadioButton sticker = addType(type, "Sticker");
+        type.check(frame.getId());
+        addBlock(details, type, 10);
+        name = field(details, "Tên tài nguyên", "Nhập tên");
+        price = field(details, "Giá Xu", "0 nếu miễn phí");
         price.setInputType(InputType.TYPE_CLASS_NUMBER);
         price.setText("0");
         vip = new CheckBox(this);
         vip.setText("Dành cho VIP");
-        content.addView(vip);
-        category = field("Chủ đề khung");
+        vip.setTextColor(INK);
+        vip.setButtonTintList(ColorStateList.valueOf(INK));
+        details.addView(vip);
+        frameOptions = column();
+        details.addView(frameOptions);
+        category = field(frameOptions, "Chủ đề khung", "Nhập chủ đề");
+        fieldLabel(frameOptions, "Bố cục khung");
         layout = new Spinner(this);
         layout.setContentDescription("Bố cục khung");
-        layout.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"ALL", "layout_1x1", "layout_2x2", "layout_strip3"}));
-        content.addView(layout);
-        type.setOnCheckedChangeListener((g, id) -> {
-            int visibility = frame.isChecked() ? View.VISIBLE : View.GONE;
-            category.setVisibility(visibility);
-            layout.setVisibility(visibility);
-        });
-        choose = button(content, "Chọn ảnh PNG", () -> picker.launch("image/png"));
+        layout.setMinimumHeight(dp(46));
+        ArrayAdapter<String> layouts = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
+                new String[]{"Tất cả bố cục", "Ảnh đơn (1×1)", "Lưới 2×2", "Dải 3 ảnh"}) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView item = (TextView) super.getView(position, convertView, parent);
+                item.setTextColor(INK);
+                item.setTextSize(16);
+                return item;
+            }
+        };
+        layouts.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        layout.setAdapter(layouts);
+        frameOptions.addView(layout, new LinearLayout.LayoutParams(-1, -2));
+        type.setOnCheckedChangeListener((g, id) ->
+                frameOptions.setVisibility(id == frame.getId() ? View.VISIBLE : View.GONE));
+
+        LinearLayout image = column();
+        image.setBackground(shape(PEACH, 20, 0));
+        image.setPadding(dp(16), dp(12), dp(16), dp(12));
+        label(image, "Ảnh PNG", 18).setTypeface(null, Typeface.BOLD);
+        choose = button(image, "Chọn ảnh PNG", () -> picker.launch("image/png"));
         preview = new ImageView(this);
         preview.setContentDescription("Xem trước tài nguyên");
-        content.addView(preview, -1, Math.round(180 * getResources().getDisplayMetrics().density));
-        publish = button(content, "Đăng tài nguyên", this::publish);
+        preview.setBackground(shape(WHITE, 12, 0));
+        preview.setVisibility(View.GONE);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(145));
+        previewParams.topMargin = dp(10);
+        image.addView(preview, previewParams);
+        addBlock(content, image, 12);
+        publish = actionButton(content, "Đăng tài nguyên", true, this::publish);
         status = label(content, "", 16);
         if (draft != null) {
             if (!draft.getBoolean("frame", true)) sticker.setChecked(true);
@@ -80,11 +109,39 @@ public class ResourceMgmtActivity extends AdminActivity {
         render();
     }
 
-    private EditText field(String hint) {
+    private RadioButton addType(RadioGroup group, String name) {
+        RadioButton button = new RadioButton(this);
+        button.setId(View.generateViewId());
+        button.setText(name);
+        button.setTextColor(INK);
+        button.setButtonTintList(ColorStateList.valueOf(INK));
+        button.setMinHeight(dp(46));
+        group.addView(button, new RadioGroup.LayoutParams(0, -2, 1));
+        return button;
+    }
+
+    private void fieldLabel(LinearLayout parent, String title) {
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setTextColor(INK);
+        label.setTextSize(13);
+        label.setTypeface(null, Typeface.BOLD);
+        addBlock(parent, label, 6);
+    }
+
+    private EditText field(LinearLayout parent, String title, String hint) {
+        fieldLabel(parent, title);
         EditText field = new EditText(this);
         field.setSingleLine(true);
+        field.setTextSize(16);
+        field.setTextColor(INK);
+        field.setHintTextColor(MUTED);
+        field.setContentDescription(title);
         field.setHint(hint);
-        content.addView(field);
+        field.setBackground(shape(PAGE, 10, LINE));
+        field.setPadding(dp(12), 0, dp(12), 0);
+        field.setMinHeight(dp(44));
+        addBlock(parent, field, 3);
         return field;
     }
 
@@ -102,9 +159,12 @@ public class ResourceMgmtActivity extends AdminActivity {
     private void render() {
         if (preview == null) return;
         Glide.with(this).load(upload.selected).fitCenter().into(preview);
+        preview.setVisibility(upload.selected == null ? View.GONE : View.VISIBLE);
         choose.setEnabled(!upload.busy);
         publish.setEnabled(!upload.busy && upload.selected != null);
-        status.setText(upload.message.getValue());
+        String message = upload.message.getValue();
+        status.setText(message);
+        status.setVisibility(message == null || message.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void publish() {
@@ -115,7 +175,8 @@ public class ResourceMgmtActivity extends AdminActivity {
         try { coins = Integer.parseInt(price.getText().toString()); }
         catch (NumberFormatException e) { coins = -1; }
         if (coins < 0) { price.setError("Giá Xu phải là số nguyên không âm"); return; }
+        String[] layoutIds = {"ALL", "layout_1x1", "layout_2x2", "layout_strip3"};
         upload.publish(frame.isChecked(), title, coins, vip.isChecked(),
-                category.getText().toString().trim(), layout.getSelectedItem().toString());
+                category.getText().toString().trim(), layoutIds[layout.getSelectedItemPosition()]);
     }
 }
