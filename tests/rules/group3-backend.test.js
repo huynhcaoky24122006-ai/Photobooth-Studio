@@ -72,3 +72,79 @@ test("Guest expiry rejects download and cleanup removes file and metadata on rep
   assert.equal((await doc.get()).exists, false);
   await guest.cleanupGuestPhotos.run({});
 });
+
+async function publishFeatured(uid) {
+  const member = {auth: {uid}};
+  const operator = {auth: {uid: "featured-admin"}};
+  const featured = loadFunction("./featured");
+  await db.doc("users/featured-admin").set({role: "ADMIN", locked: false});
+  await db.doc("users/" + uid).set({role: "MEMBER", name: "Featured member", locked: false});
+  const photoId = uid + "-source";
+  const path = `photos/${uid}/${photoId}.jpg`;
+  const source = bucket.file(path);
+  const photo = db.doc("photos/" + photoId);
+  await source.save(Buffer.from([255, 216, 255, 217]),
+      {resumable: false, metadata: {contentType: "image/jpeg"}});
+  await photo.set({ownerId: uid, storagePath: path});
+  const invitation = db.doc("featured_invitations/" + uid);
+  const post = db.doc("featured_photos/" + uid);
+  const invite = () => featured.adminInviteFeatured.run({...operator, data: {targetUid: uid}});
+  await invite();
+  await featured.respondFeaturedInvite.run({...member, data: {accepted: true}});
+  await featured.publishFeaturedPhoto.run({...member, data: {photoId}});
+  assert.equal((await invitation.get()).get("status"), "PUBLISHED");
+  const copy = bucket.file((await post.get()).get("storagePath"));
+  return {featured, member, operator, source, photo, invitation, post, copy, invite};
+}
+
+test("Only an unlocked admin can remove featured status, and a fresh invitation is required", async () => {
+  const setup = await publishFeatured("admin-removal");
+  const {featured, member, operator, source, photo, invitation, post, copy, invite} = setup;
+  const input = {data: {targetUid: member.auth.uid}};
+  const remove = (caller) => featured.adminRemoveFeatured.run({...caller, ...input});
+  await assert.rejects(remove({}), {code: "unauthenticated"});
+  await assert.rejects(remove(member), {code: "permission-denied"});
+  await db.doc("users/featured-admin").update({locked: true});
+  await assert.rejects(remove(operator), {code: "permission-denied"});
+  assert.equal((await post.get()).exists, true);
+  await db.doc("users/featured-admin").update({locked: false});
+  await remove(operator);
+  await remove(operator);
+  assert.equal((await post.get()).exists, false);
+  assert.equal((await invitation.get()).exists, false);
+  assert.equal((await copy.exists())[0], false);
+  assert.equal((await photo.get()).exists, true);
+  assert.equal((await source.exists())[0], true);
+  await assert.rejects(featured.publishFeaturedPhoto.run({...member, data: {photoId: photo.id}}),
+      {code: "failed-precondition"});
+  await invite();
+  assert.equal((await invitation.get()).get("status"), "PENDING");
+  await remove(operator);
+  assert.equal((await invitation.get()).exists, false);
+});
+
+test("Featured cleanup preserves active posts and removes only the expired copies after 24 hours", async () => {
+  const active = await publishFeatured("featured-active");
+  const expired = await publishFeatured("featured-expired");
+  const day = 24 * 60 * 60 * 1000;
+  await active.post.update({publishedAt: new Date(Date.now() - day + 60_000)});
+  await expired.post.update({publishedAt: new Date(Date.now() - day)});
+
+  await expired.featured.cleanupExpiredFeaturedPhotos.run({});
+  await expired.featured.cleanupExpiredFeaturedPhotos.run({});
+  assert.equal((await active.post.get()).exists, true);
+  assert.equal((await active.copy.exists())[0], true);
+  assert.equal((await expired.post.get()).exists, false);
+  assert.equal((await expired.invitation.get()).exists, false);
+  assert.equal((await expired.copy.exists())[0], false);
+  assert.equal((await expired.photo.get()).exists, true);
+  assert.equal((await expired.source.exists())[0], true);
+  await expired.invite();
+  assert.equal((await expired.invitation.get()).get("status"), "PENDING");
+
+  await active.post.update({publishedAt: new Date(Date.now() - day)});
+  await active.invite();
+  assert.equal((await active.copy.exists())[0], false);
+  await active.featured.cleanupExpiredFeaturedPhotos.run({});
+  assert.equal((await active.invitation.get()).get("status"), "PENDING");
+});
