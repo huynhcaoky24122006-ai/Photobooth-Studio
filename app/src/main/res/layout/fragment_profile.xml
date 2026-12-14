@@ -86,6 +86,8 @@
             android:paddingTop="14dp"
             android:paddingEnd="20dp">
 
+            <include layout="@layout/profile_featured" />
+
             <!-- Coins Balance Card -->
             <LinearLayout
                 android:id="@+id/cardCoins"

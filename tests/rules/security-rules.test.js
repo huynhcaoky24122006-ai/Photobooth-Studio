@@ -230,3 +230,37 @@ test("Resource writes require an active Admin profile across both services", asy
     await assertFails(context.storage().ref("stickers/resource.png").put(jpegBytes(10), {contentType: "image/png"}));
   }
 });
+
+test("Featured invitation is private and only a published image is shared", async () => {
+  const owner = testEnv.authenticatedContext("memberA");
+  const viewer = testEnv.authenticatedContext("memberB");
+  const guest = testEnv.unauthenticatedContext();
+  const invitation = "featured_invitations/memberA";
+  const publication = "featured_photos/memberA";
+  const featuredImage = "featured/memberA/published.jpg";
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(invitation).set({status: "PENDING"});
+    await context.storage().ref(featuredImage).put(jpegBytes(20), {contentType: "image/jpeg"});
+    await context.storage().ref("featured/memberA/unpublished.jpg").put(
+      jpegBytes(20), {contentType: "image/jpeg"});
+  });
+  await assertSucceeds(owner.firestore().doc(invitation).get());
+  await assertFails(viewer.firestore().doc(invitation).get());
+  await assertFails(owner.firestore().doc(publication).set({imageName: "published.jpg"}));
+  await assertFails(viewer.storage().ref(featuredImage).getDownloadURL());
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(publication).set({imageName: "published.jpg"});
+  });
+  await assertSucceeds(viewer.firestore().doc(publication).get());
+  await assertSucceeds(viewer.storage().ref(featuredImage).getDownloadURL());
+  await assertFails(viewer.storage().ref("featured/memberA/unpublished.jpg").getDownloadURL());
+  await assertFails(guest.firestore().doc(publication).get());
+  await assertFails(guest.storage().ref(featuredImage).getDownloadURL());
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(publication).delete();
+  });
+  await assertFails(viewer.storage().ref(featuredImage).getDownloadURL());
+});
