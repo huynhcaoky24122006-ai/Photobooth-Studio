@@ -231,9 +231,10 @@ test("Resource writes require an active Admin profile across both services", asy
   }
 });
 
-test("Featured invitation is private and only a published image is shared", async () => {
+test("Featured invitations require owner or admin and expired images cannot be loaded", async () => {
   const owner = testEnv.authenticatedContext("memberA");
   const viewer = testEnv.authenticatedContext("memberB");
+  const operator = testEnv.authenticatedContext("admin");
   const guest = testEnv.unauthenticatedContext();
   const invitation = "featured_invitations/memberA";
   const publication = "featured_photos/memberA";
@@ -246,18 +247,26 @@ test("Featured invitation is private and only a published image is shared", asyn
       jpegBytes(20), {contentType: "image/jpeg"});
   });
   await assertSucceeds(owner.firestore().doc(invitation).get());
+  await assertSucceeds(operator.firestore().doc(invitation).get());
   await assertFails(viewer.firestore().doc(invitation).get());
   await assertFails(owner.firestore().doc(publication).set({imageName: "published.jpg"}));
   await assertFails(viewer.storage().ref(featuredImage).getDownloadURL());
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await context.firestore().doc(publication).set({imageName: "published.jpg"});
+    await context.firestore().doc(publication).set({imageName: "published.jpg", publishedAt: new Date()});
   });
   await assertSucceeds(viewer.firestore().doc(publication).get());
   await assertSucceeds(viewer.storage().ref(featuredImage).getDownloadURL());
   await assertFails(viewer.storage().ref("featured/memberA/unpublished.jpg").getDownloadURL());
   await assertFails(guest.firestore().doc(publication).get());
   await assertFails(guest.storage().ref(featuredImage).getDownloadURL());
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(publication).update({
+      publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+    });
+  });
+  await assertFails(viewer.storage().ref(featuredImage).getDownloadURL());
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await context.firestore().doc(publication).delete();

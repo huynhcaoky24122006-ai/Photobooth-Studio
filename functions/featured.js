@@ -1,14 +1,21 @@
 const {randomUUID} = require("node:crypto");
-const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+const {getFirestore, FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentDeleted} = require("firebase-functions/v2/firestore");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 
 const region = "us-central1";
 const db = getFirestore();
 const invitations = db.collection("featured_invitations");
 const posts = db.collection("featured_photos");
 const maxPhotoBytes = 15 * 1024 * 1024;
+const featuredDurationMs = 24 * 60 * 60 * 1000;
+
+function isExpired(post, cutoff) {
+  const publishedAt = post.get("publishedAt");
+  return publishedAt instanceof Timestamp && publishedAt.toMillis() <= cutoff.toMillis();
+}
 
 function caller(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Vui lòng đăng nhập.");
@@ -38,16 +45,20 @@ function requireState(invitation, state) {
 exports.adminInviteFeatured = onCall({region}, async (request) => {
   const adminUid = caller(request);
   const uid = documentId(request.data?.targetUid);
-  await db.runTransaction(async (tx) => {
-    const [admin, member, invitation] = await tx.getAll(
-        db.doc("users/" + adminUid), db.doc("users/" + uid), invitations.doc(uid));
+  const path = await db.runTransaction(async (tx) => {
+    const [admin, member, invitation, post] = await tx.getAll(
+        db.doc("users/" + adminUid), db.doc("users/" + uid), invitations.doc(uid), posts.doc(uid));
     requireRole(admin, "ADMIN");
     requireRole(member, "MEMBER");
-    if (invitation.exists && invitation.get("status") !== "DECLINED") {
+    const expired = isExpired(post, Timestamp.fromMillis(Date.now() - featuredDurationMs));
+    if (invitation.exists && invitation.get("status") !== "DECLINED" && !expired) {
       throw new HttpsError("already-exists", "Thành viên đã có lời mời hoặc đang nổi bật.");
     }
+    if (expired) tx.delete(post.ref);
     tx.set(invitation.ref, {status: "PENDING", invitedAt: FieldValue.serverTimestamp()});
+    return expired ? post.get("storagePath") : null;
   });
+  await deletePublishedCopy(path);
   return {success: true};
 });
 
@@ -111,6 +122,9 @@ exports.publishFeaturedPhoto = onCall({region, memory: "256MiB"}, async (request
       const [latestProfile, latestInvite, latestPhoto] = await tx.getAll(profileRef, inviteRef, photoRef);
       requireRole(latestProfile, "MEMBER");
       requireState(latestInvite, "ACCEPTED");
+      if (!invitation.updateTime.isEqual(latestInvite.updateTime)) {
+        throw new HttpsError("failed-precondition", "Lời mời đã thay đổi. Vui lòng tải lại.");
+      }
       requireOwnedPhoto(latestPhoto);
       tx.set(postRef, {
         displayName: latestProfile.get("name") || "Thành viên",
@@ -131,27 +145,58 @@ exports.publishFeaturedPhoto = onCall({region, memory: "256MiB"}, async (request
   return {success: true};
 });
 
-async function removePost(uid, photoId) {
+async function deletePublishedCopy(path) {
+  if (!path) return;
+  await getStorage().bucket().file(path).delete({ignoreNotFound: true}).catch((error) => {
+    console.warn("Unable to clean up withdrawn featured image", error);
+  });
+}
+
+async function removePost(uid, {photoId, cutoff} = {}) {
   const path = await db.runTransaction(async (tx) => {
-    const post = await tx.get(posts.doc(uid));
+    const [post, invitation] = await tx.getAll(posts.doc(uid), invitations.doc(uid));
     if (!post.exists || (photoId && post.get("photoId") !== photoId)) return null;
+    if (cutoff && !isExpired(post, cutoff)) return null;
     tx.delete(post.ref);
-    tx.update(invitations.doc(uid), {status: "ACCEPTED"});
+    if (invitation.get("status") === "PUBLISHED") {
+      if (isExpired(post, Timestamp.fromMillis(Date.now() - featuredDurationMs))) {
+        tx.delete(invitation.ref);
+      } else {
+        tx.update(invitation.ref, {status: "ACCEPTED"});
+      }
+    }
     return post.get("storagePath");
   });
-  if (path) {
-    await getStorage().bucket().file(path).delete({ignoreNotFound: true}).catch((error) => {
-      console.warn("Unable to clean up withdrawn featured image", error);
-    });
-  }
+  await deletePublishedCopy(path);
 }
 
 exports.withdrawFeaturedPhoto = onCall({region}, async (request) => {
-  await removePost(caller(request), null);
+  await removePost(caller(request));
+  return {success: true};
+});
+
+exports.adminRemoveFeatured = onCall({region, invoker: "public"}, async (request) => {
+  const adminUid = caller(request);
+  const uid = documentId(request.data?.targetUid);
+  const path = await db.runTransaction(async (tx) => {
+    const [admin, invitation, post] = await tx.getAll(
+        db.doc("users/" + adminUid), invitations.doc(uid), posts.doc(uid));
+    requireRole(admin, "ADMIN");
+    if (invitation.exists) tx.delete(invitation.ref);
+    if (post.exists) tx.delete(post.ref);
+    return post.get("storagePath");
+  });
+  await deletePublishedCopy(path);
   return {success: true};
 });
 
 exports.removeFeaturedWhenPhotoDeleted = onDocumentDeleted({region, document: "photos/{photoId}"}, async (event) => {
   const uid = event.data?.get("ownerId");
-  if (uid) await removePost(uid, event.params.photoId);
+  if (uid) await removePost(uid, {photoId: event.params.photoId});
+});
+
+exports.cleanupExpiredFeaturedPhotos = onSchedule({region, schedule: "* * * * *"}, async () => {
+  const cutoff = Timestamp.fromMillis(Date.now() - featuredDurationMs);
+  const expired = await posts.where("publishedAt", "<=", cutoff).limit(100).get();
+  await Promise.all(expired.docs.map((post) => removePost(post.id, {cutoff})));
 });
