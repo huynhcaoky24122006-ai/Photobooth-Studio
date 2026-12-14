@@ -1,0 +1,202 @@
+package com.example.photoboothstudio.features.member;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowCompat;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.data.remote.FeaturedService;
+import com.example.photoboothstudio.data.remote.FirebaseStorageHelper;
+import com.example.photoboothstudio.data.repository.PhotoRepository;
+import com.example.photoboothstudio.models.Photo;
+import com.example.photoboothstudio.utils.RoleManager;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.ListenerRegistration;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class FeaturedActivity extends AppCompatActivity {
+    public static final String EXTRA_PICK_PHOTO = "pick_featured_photo";
+
+    private TextView status;
+    private ListenerRegistration publicationListener;
+    private boolean busy;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (!RoleManager.requireMember(this)) return;
+        EdgeToEdge.enable(this);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightStatusBars(true);
+        setContentView(R.layout.activity_featured);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.featuredRoot), (view, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        findViewById(R.id.featuredBack).setOnClickListener(view -> finish());
+        status = findViewById(R.id.featuredStatus);
+        TextView title = findViewById(R.id.featuredTitle);
+        RecyclerView list = findViewById(R.id.featuredList);
+        if (getIntent().getBooleanExtra(EXTRA_PICK_PHOTO, false)) {
+            title.setText("Chọn ảnh nổi bật");
+            showPicker(list);
+        } else {
+            title.setText("Người nổi bật");
+            showFeatured(list);
+        }
+    }
+
+    private void showPicker(RecyclerView list) {
+        GalleryAdapter gallery = new GalleryAdapter(this::confirmPublish);
+        list.setLayoutManager(new GridLayoutManager(this, 2));
+        list.setAdapter(gallery);
+        status.setText("Đang tải Kho ảnh…");
+        PhotoRepository.getInstance(this).syncPhotos(new PhotoRepository.RepoCallback<List<Photo>>() {
+            @Override public void onSuccess(List<Photo> photos) {
+                if (isDestroyed() || isFinishing()) return;
+                gallery.setPhotos(photos);
+                status.setText(photos.isEmpty() ? "Kho ảnh của bạn đang trống. Hãy lưu ảnh trước."
+                        : "Chọn một ảnh trong Kho ảnh để chia sẻ với các thành viên.");
+            }
+
+            @Override public void onError(@NonNull String message) {
+                status.setText(message);
+            }
+        });
+    }
+
+    private void confirmPublish(Photo photo) {
+        if (busy) return;
+        new AlertDialog.Builder(this).setTitle("Đăng ảnh nổi bật?")
+                .setMessage("Các thành viên khác sẽ thấy ảnh này và tên của bạn trong mục Người nổi bật.")
+                .setNegativeButton("Quay lại", null)
+                .setPositiveButton("Đăng ảnh", (dialog, which) -> {
+                    busy = true;
+                    FeaturedService.publish(photo.getId()).addOnCompleteListener(result -> {
+                        busy = false;
+                        if (isDestroyed() || isFinishing()) return;
+                        if (result.isSuccessful()) {
+                            Toast.makeText(this, "Đã đăng ảnh nổi bật.", Toast.LENGTH_SHORT).show();
+                            setResult(RESULT_OK);
+                            finish();
+                        } else showFailure(result.getException());
+                    });
+                }).show();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (status == null || getIntent().getBooleanExtra(EXTRA_PICK_PHOTO, false)) return;
+        RecyclerView list = findViewById(R.id.featuredList);
+        FeaturedPhotoAdapter adapter = (FeaturedPhotoAdapter) list.getAdapter();
+        publicationListener = FeaturedService.recentPhotos().addSnapshotListener((snapshot, error) -> {
+            if (error != null || snapshot == null) {
+                status.setText("Không thể tải ảnh nổi bật.");
+                status.setVisibility(View.VISIBLE);
+                return;
+            }
+            adapter.update(snapshot.getDocuments());
+            status.setText(snapshot.isEmpty() ? "Chưa có ảnh nổi bật." : "");
+            status.setVisibility(snapshot.isEmpty() ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    @Override protected void onStop() {
+        if (publicationListener != null) {
+            publicationListener.remove();
+            publicationListener = null;
+        }
+        super.onStop();
+    }
+
+    private void showFeatured(RecyclerView list) {
+        status.setText("Đang tải ảnh nổi bật…");
+        list.setLayoutManager(new LinearLayoutManager(this));
+        list.setAdapter(new FeaturedPhotoAdapter());
+    }
+
+    private void showFailure(Exception error) {
+        Toast.makeText(this, FeaturedService.message(error), Toast.LENGTH_LONG).show();
+    }
+
+    private void confirmWithdraw() {
+        if (busy) return;
+        new AlertDialog.Builder(this).setTitle("Gỡ ảnh nổi bật?")
+                .setMessage("Ảnh sẽ biến mất khỏi mục Người nổi bật. Ảnh trong Kho ảnh vẫn được giữ.")
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Gỡ ảnh", (dialog, which) -> {
+                    busy = true;
+                    FeaturedService.withdraw().addOnCompleteListener(result -> {
+                        busy = false;
+                        if (!isDestroyed() && !isFinishing() && !result.isSuccessful()) {
+                            showFailure(result.getException());
+                        }
+                    });
+                }).show();
+    }
+
+    private final class FeaturedPhotoAdapter extends RecyclerView.Adapter<FeaturedPhotoHolder> {
+        private final List<DocumentSnapshot> posts = new ArrayList<>();
+
+        void update(List<DocumentSnapshot> photos) {
+            posts.clear();
+            posts.addAll(photos);
+            notifyDataSetChanged();
+        }
+
+        @NonNull @Override public FeaturedPhotoHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_featured_photo, parent, false);
+            return new FeaturedPhotoHolder(view);
+        }
+
+        @Override public void onBindViewHolder(@NonNull FeaturedPhotoHolder holder, int position) {
+            DocumentSnapshot post = posts.get(position);
+            String name = post.getString("displayName");
+            holder.name.setText(name);
+            holder.image.setContentDescription("Ảnh nổi bật của " + name);
+            String path = post.getString("storagePath");
+            if (path != null) {
+                Glide.with(holder.image).load(FirebaseStorageHelper.getInstance().getMemberPhotoReference(path))
+                        .diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true)
+                        .placeholder(R.drawable.ic_frame_none).error(R.drawable.ic_frame_none).into(holder.image);
+            }
+            boolean own = post.getId().equals(FirebaseAuth.getInstance().getUid());
+            holder.withdraw.setVisibility(own ? View.VISIBLE : View.GONE);
+            holder.withdraw.setOnClickListener(view -> confirmWithdraw());
+        }
+
+        @Override public int getItemCount() { return posts.size(); }
+    }
+
+    private static final class FeaturedPhotoHolder extends RecyclerView.ViewHolder {
+        final ImageView image;
+        final TextView name;
+        final View withdraw;
+
+        FeaturedPhotoHolder(View view) {
+            super(view);
+            image = view.findViewById(R.id.featuredImage);
+            name = view.findViewById(R.id.featuredName);
+            withdraw = view.findViewById(R.id.featuredWithdraw);
+        }
+    }
+}
