@@ -227,3 +227,4 @@ const adminOperations = require("./admin");
 // ======================================================
 
 Object.assign(exports, guest, coin, adminOperations);
+Object.assign(exports, require("./featured"));
