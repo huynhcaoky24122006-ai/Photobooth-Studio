@@ -1,28 +1,73 @@
 package com.example.photoboothstudio.data.remote;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.Source;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public final class FeaturedService {
+    private static final long FEATURED_DURATION_MS = TimeUnit.HOURS.toMillis(24);
+
     private FeaturedService() {}
 
     public static DocumentReference invitation(String uid) {
         return FirebaseFirestore.getInstance().collection("featured_invitations").document(uid);
     }
 
-    public static Query recentPhotos() {
+    public interface PhotoListener {
+        void onPhotos(List<DocumentSnapshot> photos);
+    }
+
+    public static ListenerRegistration listenToActivePhotos(boolean coverOnly, PhotoListener listener) {
         CollectionReference photos = FirebaseFirestore.getInstance().collection("featured_photos");
-        return photos.orderBy("publishedAt", Query.Direction.DESCENDING);
+        Query query = photos.orderBy("publishedAt", Query.Direction.DESCENDING);
+        if (coverOnly) query = query.limit(1);
+        Handler handler = new Handler(Looper.getMainLooper());
+        ListenerRegistration subscription = query.addSnapshotListener((snapshot, error) -> {
+            handler.removeCallbacksAndMessages(null);
+            if (error != null || snapshot == null) listener.onPhotos(null);
+            else renderActivePhotos(snapshot.getDocuments(), listener, handler);
+        });
+        return () -> {
+            subscription.remove();
+            handler.removeCallbacksAndMessages(null);
+        };
+    }
+
+    private static void renderActivePhotos(List<DocumentSnapshot> photos, PhotoListener listener,
+                                           Handler handler) {
+        long now = System.currentTimeMillis();
+        long nextExpiry = Long.MAX_VALUE;
+        List<DocumentSnapshot> active = new ArrayList<>();
+        for (DocumentSnapshot photo : photos) {
+            Timestamp publishedAt = photo.getTimestamp("publishedAt");
+            if (publishedAt == null) continue;
+            long expiresAt = publishedAt.toDate().getTime() + FEATURED_DURATION_MS;
+            if (expiresAt <= now) continue;
+            active.add(photo);
+            nextExpiry = Math.min(nextExpiry, expiresAt);
+        }
+        listener.onPhotos(active);
+        if (nextExpiry != Long.MAX_VALUE) {
+            handler.postDelayed(() -> renderActivePhotos(active, listener, handler), nextExpiry - now);
+        }
     }
 
     public static Task<Boolean> hasInvitation(String uid) {

@@ -101,12 +101,12 @@ public class ProfileFragment extends Fragment {
             featuredInviteStatus = invite == null ? null : invite.getString("status");
             renderFeaturedInvite();
         });
-        featuredCoverListener = FeaturedService.recentPhotos().limit(1).addSnapshotListener((photos, error) -> {
+        featuredCoverListener = FeaturedService.listenToActivePhotos(true, photos -> {
             View view = getView();
-            if (view == null || error != null || photos == null) return;
+            if (view == null) return;
             ImageView cover = view.findViewById(R.id.featuredCover);
             TextView name = view.findViewById(R.id.featuredCoverName);
-            DocumentSnapshot latest = photos.isEmpty() ? null : photos.getDocuments().get(0);
+            DocumentSnapshot latest = photos == null || photos.isEmpty() ? null : photos.get(0);
             String path = latest == null ? null : latest.getString("storagePath");
             if (path == null) {
                 Glide.with(this).clear(cover);

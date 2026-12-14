@@ -32,6 +32,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class FeaturedActivity extends AppCompatActivity {
@@ -87,7 +88,7 @@ public class FeaturedActivity extends AppCompatActivity {
     private void confirmPublish(Photo photo) {
         if (busy) return;
         new AlertDialog.Builder(this).setTitle("Đăng ảnh nổi bật?")
-                .setMessage("Các thành viên khác sẽ thấy ảnh này và tên của bạn trong mục Người nổi bật.")
+                .setMessage("Ảnh và tên của bạn sẽ hiển thị trong mục Người nổi bật trong 24 giờ kể từ khi đăng.")
                 .setNegativeButton("Quay lại", null)
                 .setPositiveButton("Đăng ảnh", (dialog, which) -> {
                     busy = true;
@@ -108,15 +109,16 @@ public class FeaturedActivity extends AppCompatActivity {
         if (status == null || getIntent().getBooleanExtra(EXTRA_PICK_PHOTO, false)) return;
         RecyclerView list = findViewById(R.id.featuredList);
         FeaturedPhotoAdapter adapter = (FeaturedPhotoAdapter) list.getAdapter();
-        publicationListener = FeaturedService.recentPhotos().addSnapshotListener((snapshot, error) -> {
-            if (error != null || snapshot == null) {
+        publicationListener = FeaturedService.listenToActivePhotos(false, photos -> {
+            if (photos == null) {
+                adapter.update(Collections.emptyList());
                 status.setText("Không thể tải ảnh nổi bật.");
                 status.setVisibility(View.VISIBLE);
                 return;
             }
-            adapter.update(snapshot.getDocuments());
-            status.setText(snapshot.isEmpty() ? "Chưa có ảnh nổi bật." : "");
-            status.setVisibility(snapshot.isEmpty() ? View.VISIBLE : View.GONE);
+            adapter.update(photos);
+            status.setText(photos.isEmpty() ? "Chưa có ảnh nổi bật." : "");
+            status.setVisibility(photos.isEmpty() ? View.VISIBLE : View.GONE);
         });
     }
 

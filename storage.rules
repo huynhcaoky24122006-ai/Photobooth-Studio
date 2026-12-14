@@ -56,8 +56,13 @@ service firebase.storage {
     }
 
     match /featured/{uid}/{fileName} {
-      allow get: if signedIn()
-        && firestore.get(/databases/(default)/documents/featured_photos/$(uid)).data.imageName == fileName;
+      function activePublication() {
+        let post = firestore.get(/databases/(default)/documents/featured_photos/$(uid)).data;
+        return post != null && post.imageName == fileName
+          && post.publishedAt is timestamp
+          && request.time < post.publishedAt + duration.value(24, 'h');
+      }
+      allow get: if signedIn() && activePublication();
       allow list, write: if false;
     }
 
