@@ -105,6 +105,16 @@ service cloud.firestore {
         && (resource.data.ownerId == request.auth.uid || isAdmin());
     }
 
+    match /featured_invitations/{uid} {
+      allow get: if isOwner(uid);
+      allow list, write: if false;
+    }
+
+    match /featured_photos/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /reward_claims/{claimId} {
       allow read: if signedIn() && (
         resource.data.userId == request.auth.uid

@@ -55,6 +55,12 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
+    match /featured/{uid}/{fileName} {
+      allow get: if signedIn()
+        && firestore.get(/databases/(default)/documents/featured_photos/$(uid)).data.imageName == fileName;
+      allow list, write: if false;
+    }
+
     match /guest-temp/{file=**} {
       allow read, write: if false;
     }
