@@ -1,10 +1,12 @@
 package com.example.photoboothstudio.data.remote;
 
 import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.Source;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
 
@@ -23,8 +25,22 @@ public final class FeaturedService {
         return photos.orderBy("publishedAt", Query.Direction.DESCENDING);
     }
 
+    public static Task<Boolean> hasInvitation(String uid) {
+        return invitation(uid).get(Source.SERVER).onSuccessTask(snapshot -> {
+            String status = snapshot.getString("status");
+            return Tasks.forResult(
+                    "PENDING".equals(status) || "ACCEPTED".equals(status) || "PUBLISHED".equals(status));
+        });
+    }
+
     public static void invite(String uid, FirestoreHelper.FirestoreCallback<Void> callback) {
         call("adminInviteFeatured", Collections.singletonMap("targetUid", uid))
+                .addOnSuccessListener(result -> callback.onSuccess(null))
+                .addOnFailureListener(error -> callback.onError(message(error)));
+    }
+
+    public static void removeByAdmin(String uid, FirestoreHelper.FirestoreCallback<Void> callback) {
+        call("adminRemoveFeatured", Collections.singletonMap("targetUid", uid))
                 .addOnSuccessListener(result -> callback.onSuccess(null))
                 .addOnFailureListener(error -> callback.onError(message(error)));
     }
@@ -55,6 +71,6 @@ public final class FeaturedService {
 
     private static Task<Void> call(String function, Map<String, ?> input) {
         return FirebaseFunctions.getInstance("us-central1").getHttpsCallable(function).call(input)
-                .onSuccessTask(result -> com.google.android.gms.tasks.Tasks.forResult(null));
+                .onSuccessTask(result -> Tasks.forResult(null));
     }
 }

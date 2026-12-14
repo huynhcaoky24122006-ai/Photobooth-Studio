@@ -111,6 +111,9 @@ exports.publishFeaturedPhoto = onCall({region, memory: "256MiB"}, async (request
       const [latestProfile, latestInvite, latestPhoto] = await tx.getAll(profileRef, inviteRef, photoRef);
       requireRole(latestProfile, "MEMBER");
       requireState(latestInvite, "ACCEPTED");
+      if (!invitation.updateTime.isEqual(latestInvite.updateTime)) {
+        throw new HttpsError("failed-precondition", "Lời mời đã thay đổi. Vui lòng tải lại.");
+      }
       requireOwnedPhoto(latestPhoto);
       tx.set(postRef, {
         displayName: latestProfile.get("name") || "Thành viên",
@@ -131,6 +134,13 @@ exports.publishFeaturedPhoto = onCall({region, memory: "256MiB"}, async (request
   return {success: true};
 });
 
+async function deletePublishedCopy(path) {
+  if (!path) return;
+  await getStorage().bucket().file(path).delete({ignoreNotFound: true}).catch((error) => {
+    console.warn("Unable to clean up withdrawn featured image", error);
+  });
+}
+
 async function removePost(uid, photoId) {
   const path = await db.runTransaction(async (tx) => {
     const post = await tx.get(posts.doc(uid));
@@ -139,15 +149,26 @@ async function removePost(uid, photoId) {
     tx.update(invitations.doc(uid), {status: "ACCEPTED"});
     return post.get("storagePath");
   });
-  if (path) {
-    await getStorage().bucket().file(path).delete({ignoreNotFound: true}).catch((error) => {
-      console.warn("Unable to clean up withdrawn featured image", error);
-    });
-  }
+  await deletePublishedCopy(path);
 }
 
 exports.withdrawFeaturedPhoto = onCall({region}, async (request) => {
   await removePost(caller(request), null);
+  return {success: true};
+});
+
+exports.adminRemoveFeatured = onCall({region, invoker: "public"}, async (request) => {
+  const adminUid = caller(request);
+  const uid = documentId(request.data?.targetUid);
+  const path = await db.runTransaction(async (tx) => {
+    const [admin, invitation, post] = await tx.getAll(
+        db.doc("users/" + adminUid), invitations.doc(uid), posts.doc(uid));
+    requireRole(admin, "ADMIN");
+    if (invitation.exists) tx.delete(invitation.ref);
+    if (post.exists) tx.delete(post.ref);
+    return post.get("storagePath");
+  });
+  await deletePublishedCopy(path);
   return {success: true};
 });
 

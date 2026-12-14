@@ -13,9 +13,12 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.data.remote.FeaturedService;
 import com.example.photoboothstudio.models.User;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class UserMgmtActivity extends AdminActivity {
+    private static final String REMOVE_FEATURED = "Gỡ nổi bật";
     private final FirestoreHelper api = FirestoreHelper.getInstance();
     private Actions actions;
     private int generation;
@@ -111,10 +114,23 @@ public class UserMgmtActivity extends AdminActivity {
         manage.setGravity(Gravity.CENTER);
         manage.setContentDescription("Thao tác với " + member.getName());
         manage.setOnClickListener(v -> {
-            String[] choices = {member.isVIP() ? "Thu hồi VIP" : "Cấp VIP",
-                    member.isLocked() ? "Mở khóa" : "Khóa tài khoản", "Cộng Xu", "Chọn nổi bật"};
-            new AlertDialog.Builder(this).setTitle(who).setItems(choices, (d, choice) ->
-                    confirm(member, choices[choice], choice)).show();
+            manage.setEnabled(false);
+            FeaturedService.hasInvitation(member.getId()).addOnCompleteListener(result -> {
+                manage.setEnabled(true);
+                if (!canAct() || !manage.isAttachedToWindow() || Boolean.TRUE.equals(actions.busy.getValue())) return;
+                List<String> choices = new ArrayList<>(Arrays.asList(
+                        member.isVIP() ? "Thu hồi VIP" : "Cấp VIP",
+                        member.isLocked() ? "Mở khóa" : "Khóa tài khoản", "Cộng Xu"));
+                if (result.isSuccessful()) {
+                    choices.add(Boolean.TRUE.equals(result.getResult()) ? REMOVE_FEATURED : "Chọn nổi bật");
+                } else {
+                    // Keep the other admin actions available if Firestore cannot load the invitation.
+                    choices.add("Chọn nổi bật");
+                    choices.add(REMOVE_FEATURED);
+                }
+                new AlertDialog.Builder(this).setTitle(who).setItems(choices.toArray(new String[0]),
+                        (d, choice) -> confirm(member, choices.get(choice), choice)).show();
+            });
         });
         card.addView(bottom);
         addBlock(content, card, 9);
@@ -124,7 +140,10 @@ public class UserMgmtActivity extends AdminActivity {
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle(action).setMessage(member.getName() + " · " + member.getEmail())
                 .setNegativeButton("Hủy", null);
-        if (choice == 3) {
+        if (REMOVE_FEATURED.equals(action)) {
+            dialog.setMessage("Gỡ ảnh nổi bật và hủy lời mời của " + member.getName()
+                    + ". Ảnh trong Kho ảnh vẫn được giữ.");
+        } else if (choice == 3) {
             dialog.setMessage("Mời " + member.getName()
                     + " trở thành Người nổi bật. Thành viên sẽ tự quyết định có đăng ảnh hay không.");
         }
@@ -137,7 +156,9 @@ public class UserMgmtActivity extends AdminActivity {
         AlertDialog confirmation = dialog.setPositiveButton("Xác nhận", null).show();
         confirmation.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (!canAct() || Boolean.TRUE.equals(actions.busy.getValue())) { confirmation.dismiss(); return; }
-            if (choice == 3) {
+            if (REMOVE_FEATURED.equals(action)) {
+                FeaturedService.removeByAdmin(member.getId(), actions.start("Đã gỡ Người nổi bật."));
+            } else if (choice == 3) {
                 FeaturedService.invite(member.getId(), actions.start("Đã gửi lời mời Người nổi bật."));
             } else if (choice == 2) {
                 int coins;

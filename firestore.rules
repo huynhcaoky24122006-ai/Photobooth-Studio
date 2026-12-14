@@ -106,7 +106,7 @@ service cloud.firestore {
     }
 
     match /featured_invitations/{uid} {
-      allow get: if isOwner(uid);
+      allow get: if isOwner(uid) || isAdmin();
       allow list, write: if false;
     }
 
