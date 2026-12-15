@@ -23,9 +23,7 @@ import com.google.android.material.textfield.TextInputEditText;
 /**
  * MemberLoginActivity quản lý đăng nhập cho Thành viên bằng Firebase Auth + Firestore.
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class MemberLoginActivity extends BaseActivity {
+public class MemberLoginActivity extends AppCompatActivity {
 
     private MaterialButton btnBack, btnLogin;
     private TextInputEditText etEmail, etPassword;

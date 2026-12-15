@@ -66,9 +66,7 @@ import java.util.concurrent.Executors;
  * Cho phép chọn bố cục, chọn thời gian đếm ngược (3s hoặc 5s), chuyển camera trước/sau,
  * và chụp đủ số ảnh theo bố cục.
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class CameraActivity extends BaseActivity {
+public class CameraActivity extends AppCompatActivity {
 
     public static final String EXTRA_SELECTED_FRAME_ID = "extra_selected_frame_id";
     public static final String EXTRA_SELECTED_STICKER_ID = "extra_selected_sticker_id";

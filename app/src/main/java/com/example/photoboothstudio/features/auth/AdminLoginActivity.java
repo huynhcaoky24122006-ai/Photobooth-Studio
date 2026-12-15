@@ -23,9 +23,7 @@ import com.google.android.material.textfield.TextInputEditText;
  * AdminLoginActivity quản lý cổng đăng nhập riêng dành cho Quản trị viên (Admin)
  * Xác thực qua Firebase Auth + kiểm tra cờ role "ADMIN" trên Firestore.
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class AdminLoginActivity extends BaseActivity {
+public class AdminLoginActivity extends AppCompatActivity {
 
     private MaterialButton btnBack, btnAdminLogin;
     private TextInputEditText etAdminEmail, etAdminPassword;

@@ -4,13 +4,13 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?android:attr/colorBackground"
+    android:background="@color/cream"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="?attr/colorSurface"
+        android:background="@color/white"
         android:elevation="2dp"
         android:gravity="center_vertical"
         android:paddingStart="8dp"
@@ -23,7 +23,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Quay lại"
             android:src="@drawable/ic_arrow_back"
-            app:tint="?attr/colorOnSurface" />
+            app:tint="@color/deep_teal" />
 
         <TextView
             android:layout_width="0dp"
@@ -31,7 +31,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:text="Điểm danh mỗi ngày"
-            android:textColor="?attr/colorOnSurface"
+            android:textColor="@color/deep_teal"
             android:textSize="20sp"
             android:textStyle="bold" />
 
@@ -47,11 +47,11 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Top Banner Card -->
+        <!-- Top Banner Card (Đổi sang màu Xanh Ngọc thương hiệu @color/deep_teal đồng bộ với Profile & Shop) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorPrimary"
+            app:cardBackgroundColor="@color/deep_teal"
             app:cardCornerRadius="20dp"
             app:cardElevation="2dp">
 
@@ -257,7 +257,7 @@
             android:indeterminateTint="@color/deep_teal" />
     </LinearLayout>
 
-    <!-- Nút Điểm Danh Ngay -->
+    <!-- Nút Điểm Danh Ngay (Đổi sang màu Xanh Ngọc thương hiệu @color/deep_teal đồng bộ) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnClaim"
         android:layout_width="match_parent"
@@ -270,7 +270,7 @@
         android:textColor="@color/white"
         android:textSize="16sp"
         android:textStyle="bold"
-        app:backgroundTint="?attr/colorPrimary"
+        app:backgroundTint="@color/deep_teal"
         app:cornerRadius="28dp"
         app:elevation="4dp" />
 </LinearLayout>

@@ -19,20 +19,17 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
-import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.features.camera.CameraActivity;
 import com.example.photoboothstudio.features.member.GalleryFragment;
 import com.example.photoboothstudio.features.member.ProfileFragment;
 import com.example.photoboothstudio.features.shop.ShopFragment;
-import com.example.photoboothstudio.theme.ThemeColors;
-import com.example.photoboothstudio.theme.ThemeManager;
 
 /**
  * MainActivity - Single Activity Architecture cho ứng dụng Photobooth Studio.
  * Quản lý 3 Fragment chính (ProfileFragment, GalleryFragment, ShopFragment)
  * và điều hướng chuyển tab siêu mượt 60fps không giật lag.
  */
-public class MainActivity extends BaseActivity {
+public class MainActivity extends AppCompatActivity {
 
     public static final String EXTRA_INITIAL_TAB = "EXTRA_INITIAL_TAB";
     public static final int TAB_PROFILE = 0;
@@ -210,8 +207,7 @@ public class MainActivity extends BaseActivity {
     }
 
     private void setTabStyle(@NonNull ImageView iv, @NonNull TextView tv, boolean isActive) {
-        ThemeColors colors = ThemeManager.getThemeColors(this);
-        int color = isActive ? colors.primary : colors.onSurfaceVariant;
+        int color = isActive ? COLOR_ACTIVE : COLOR_INACTIVE;
         iv.setColorFilter(color);
         tv.setTextColor(color);
         tv.setTypeface(null, isActive ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);

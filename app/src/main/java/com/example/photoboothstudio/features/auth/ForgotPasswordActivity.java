@@ -23,9 +23,7 @@ import com.google.android.material.textfield.TextInputEditText;
  * ForgotPasswordActivity quản lý gửi yêu cầu tạo mã OTP qua Cloud Function,
  * tích hợp đồng hồ đếm ngược chống spam nút gửi, và chuyển sang ResetPasswordActivity.
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class ForgotPasswordActivity extends BaseActivity {
+public class ForgotPasswordActivity extends AppCompatActivity {
 
     private MaterialButton btnBack, btnSendCode, btnVerifyCode;
     private TextInputEditText etEmail, etVerificationCode;

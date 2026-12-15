@@ -4,7 +4,6 @@ import com.example.photoboothstudio.utils.RoleManager;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -35,9 +34,7 @@ import java.util.Locale;
  * ProfileActivity quản lý thông tin tài khoản cá nhân,
  * hiển thị số xu hiện có (Realtime update), điểm danh nhận xu, đăng xuất và thanh điều hướng chính.
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class ProfileActivity extends BaseActivity {
+public class ProfileActivity extends AppCompatActivity {
 
     private ImageView imgAvatar;
     private TextView tvUserName, tvUserEmail, tvUserRole, tvCoinBalance;
@@ -122,14 +119,6 @@ public class ProfileActivity extends BaseActivity {
             Intent intent = new Intent(ProfileActivity.this, DailyCheckinActivity.class);
             startActivity(intent);
         });
-
-        ImageButton btnSettings = findViewById(R.id.btnSettings);
-        if (btnSettings != null) {
-            btnSettings.setOnClickListener(v -> {
-                Intent intent = new Intent(ProfileActivity.this, com.example.photoboothstudio.features.settings.SettingsActivity.class);
-                startActivity(intent);
-            });
-        }
 
         // Đăng xuất tài khoản
         btnLogout.setOnClickListener(v -> showLogoutConfirmationDialog());

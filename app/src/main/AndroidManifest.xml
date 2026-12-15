@@ -14,7 +14,6 @@
         android:required="false" />
 
     <application
-        android:name=".PhotoboothApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -90,14 +89,14 @@
             android:name=".features.shop.FrameShopActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".features.settings.SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".features.admin.UserMgmtActivity" android:exported="false" />
         <activity android:name=".features.admin.ResourceMgmtActivity" android:exported="false" />
         <activity
             android:name=".features.admin.DashboardActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <activity
-            android:name=".features.settings.SettingsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>

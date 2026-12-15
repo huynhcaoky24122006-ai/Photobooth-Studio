@@ -33,9 +33,7 @@ import java.util.concurrent.Executors;
  * ResetPasswordActivity gọi Cloud Function verifyAndResetPassword để xác thực OTP
  * và cập nhật mật khẩu trực tiếp trên Firebase Auth (Admin SDK).
  */
-import com.example.photoboothstudio.base.BaseActivity;
-
-public class ResetPasswordActivity extends BaseActivity {
+public class ResetPasswordActivity extends AppCompatActivity {
 
     private static final String RESET_URL = "https://us-central1-photobooth-studio-5bea1.cloudfunctions.net/verifyAndResetPassword";
 
