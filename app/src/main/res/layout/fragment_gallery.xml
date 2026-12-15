@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="Thư viện &amp; Kho đồ"
+            android:text="Thư viện"
             android:textColor="@color/deep_teal"
             android:textSize="18sp"
             android:textStyle="bold" />

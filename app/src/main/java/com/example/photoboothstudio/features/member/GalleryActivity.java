@@ -106,7 +106,7 @@ public class GalleryActivity extends AppCompatActivity {
 
         if (btnNavGallery != null) {
             btnNavGallery.setOnClickListener(v -> {
-                Toast.makeText(this, "Bạn đang ở Kho Ảnh", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Bạn đang ở Thư viện", Toast.LENGTH_SHORT).show();
             });
         }
 
@@ -128,7 +128,7 @@ public class GalleryActivity extends AppCompatActivity {
 
     private void loadPhotos() {
         if (!FirebaseAuthHelper.getInstance().isSignedIn()) {
-            showMessage("Vui lòng đăng nhập để xem Kho Ảnh.");
+            showMessage("Vui lòng đăng nhập để xem Thư viện.");
             return;
         }
 
