@@ -157,7 +157,7 @@ public class MainActivity extends AppCompatActivity {
         btnNavShop.setOnClickListener(v -> switchTab(TAB_SHOP));
     }
 
-    private void switchTab(int tabIndex) {
+    public void switchTab(int tabIndex) {
         if (tabIndex < TAB_PROFILE || tabIndex > TAB_SHOP) {
             tabIndex = TAB_PROFILE;
         }

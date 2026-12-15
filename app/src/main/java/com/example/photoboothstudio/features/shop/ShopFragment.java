@@ -24,6 +24,7 @@ import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CoinManager;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +41,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     private ResourceRepository resourceRepository;
     private CoinManager coinManager;
     private User currentUser;
+    private ListenerRegistration userListenerRegistration;
 
     @Nullable
     @Override
@@ -67,6 +69,51 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
         resourceRepository = ResourceRepository.getInstance(requireContext());
         coinManager = CoinManager.getInstance();
         loadShop();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        startRealtimeUserListener();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        stopRealtimeUserListener();
+    }
+
+    private void startRealtimeUserListener() {
+        stopRealtimeUserListener();
+        String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
+        if (uid == null) return;
+
+        userListenerRegistration = coinManager.observeUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                if (!isAdded() || user == null) return;
+                currentUser = user;
+                if (tvCoins != null) {
+                    tvCoins.setText(user.getCoins() + " Xu");
+                }
+                if (adapter != null) {
+                    adapter.setOwned(
+                            user.getUnlockedFrameIds() == null ? new ArrayList<>() : user.getUnlockedFrameIds(),
+                            user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+            }
+        });
+    }
+
+    private void stopRealtimeUserListener() {
+        if (userListenerRegistration != null) {
+            userListenerRegistration.remove();
+            userListenerRegistration = null;
+        }
     }
 
     private void setupFilters() {

@@ -38,6 +38,7 @@ public class FaceOverlayView extends View {
     private final Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<RectF> boxes = new ArrayList<>();
     private Hint hint = Hint.NO_FACE;
+    private boolean frontCamera = false;
 
     public FaceOverlayView(Context context) {
         this(context, null);
@@ -49,6 +50,10 @@ public class FaceOverlayView extends View {
         boxPaint.setStyle(Paint.Style.STROKE);
         boxPaint.setStrokeWidth(dp(4));
         boxPaint.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    public void setFrontCamera(boolean frontCamera) {
+        this.frontCamera = frontCamera;
     }
 
     /** Cập nhật khuôn mặt mới nhất, vẽ lại và trả về gợi ý căn chỉnh. */
@@ -68,8 +73,16 @@ public class FaceOverlayView extends View {
         float dx = (vw - imageWidth * scale) / 2f;
         float dy = (vh - imageHeight * scale) / 2f;
         for (Rect r : faces) {
-            boxes.add(new RectF(r.left * scale + dx, r.top * scale + dy,
-                    r.right * scale + dx, r.bottom * scale + dy));
+            float left = r.left * scale + dx;
+            float right = r.right * scale + dx;
+            if (frontCamera) {
+                float mirroredLeft = vw - right;
+                float mirroredRight = vw - left;
+                left = mirroredLeft;
+                right = mirroredRight;
+            }
+            boxes.add(new RectF(left, r.top * scale + dy,
+                    right, r.bottom * scale + dy));
         }
 
         hint = computeHint(vw, vh);

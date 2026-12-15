@@ -56,14 +56,14 @@ public class Group3InstrumentedTest {
                 v3.execSQL("INSERT INTO frames(id,name,isVIP,priceInCoins) VALUES ('old','Vintage',0,25)");
                 v3.setVersion(3);
             }
-            AppDatabase v4 = Room.databaseBuilder(context, AppDatabase.class, databaseName)
-                    .addMigrations(AppDatabase.MIGRATION_3_4).build();
+            AppDatabase v5 = Room.databaseBuilder(context, AppDatabase.class, databaseName)
+                    .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5).build();
             try {
-                FrameEntity frame = v4.frameDao().getAllFrames().get(0);
+                FrameEntity frame = v5.frameDao().getAllFrames().get(0);
                 assertEquals("Vintage", frame.getName());
                 assertEquals(25, frame.getPriceInCoins());
                 assertEquals("ALL", frame.getTargetLayout());
-            } finally { v4.close(); }
+            } finally { v5.close(); }
         } finally { context.deleteDatabase(databaseName); }
     }
 }

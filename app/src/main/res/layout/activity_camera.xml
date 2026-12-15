@@ -6,24 +6,34 @@
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <androidx.camera.view.PreviewView
-        android:id="@+id/previewView"
+    <!-- Vùng sân khấu hiển thị các ô layout (1x1, 2x2, Strip3) và PreviewView nằm đúng trong ô đang chụp -->
+    <FrameLayout
+        android:id="@+id/cameraStageContainer"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="parent"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        app:layout_constraintBottom_toTopOf="@id/btnCapture"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/tvFaceHint">
 
-    <!-- Lớp vẽ khung khuôn mặt, phủ đúng lên PreviewView -->
-    <com.example.photoboothstudio.features.camera.FaceOverlayView
-        android:id="@+id/faceOverlay"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintBottom_toBottomOf="@id/previewView"
-        app:layout_constraintEnd_toEndOf="@id/previewView"
-        app:layout_constraintStart_toStartOf="@id/previewView"
-        app:layout_constraintTop_toTopOf="@id/previewView" />
+        <androidx.camera.view.PreviewView
+            android:id="@+id/previewView"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="invisible" />
+
+        <!-- Lớp vẽ khung khuôn mặt, phủ đúng lên PreviewView trong ô đang chụp -->
+        <com.example.photoboothstudio.features.camera.FaceOverlayView
+            android:id="@+id/faceOverlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="invisible" />
+
+    </FrameLayout>
 
     <!-- Nút quay lại -->
     <ImageButton

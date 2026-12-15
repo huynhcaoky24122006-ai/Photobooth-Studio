@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.media.ExifInterface;
 import android.media.MediaScannerConnection;
@@ -17,17 +18,21 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 
+import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.models.LayoutConfig;
+import com.example.photoboothstudio.models.LayoutGeometry;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 
 /**
  * CameraUtils - các hàm hỗ trợ CameraX: tạo file, xoay ảnh theo EXIF,
- * ghép ảnh theo LayoutConfig và lưu ảnh ra bộ nhớ.
+ * lật gương selfie, ghép ảnh theo LayoutGeometry và lưu ảnh ra bộ nhớ.
  */
 public final class CameraUtils {
 
@@ -50,7 +55,7 @@ public final class CameraUtils {
     // ================= Đọc ảnh =================
 
     public static Bitmap decodeFile(String path) {
-        return decodeFile(path, MAX_DECODE_SIZE);
+        return decodeFile(path, 0);
     }
 
     public static Bitmap decodeFile(String path, int maxSize) {
@@ -73,9 +78,29 @@ public final class CameraUtils {
     }
 
     /**
+     * Đọc kích thước (width, height) thực tế của file ảnh mà không nạp toàn bộ pixel vào RAM.
+     */
+    public static int[] getImageDimensions(String path) {
+        if (path == null) {
+            return new int[]{0, 0};
+        }
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, bounds);
+        return new int[]{Math.max(0, bounds.outWidth), Math.max(0, bounds.outHeight)};
+    }
+
+    /**
      * Đọc ảnh CameraX vừa chụp và xoay đúng chiều theo EXIF.
      */
     public static Bitmap decodeAndOrient(File file) {
+        return decodeAndOrient(file, false, false);
+    }
+
+    /**
+     * Đọc ảnh CameraX vừa chụp, xoay EXIF và lật gương (Mirror Selfie) nếu chụp camera trước.
+     */
+    public static Bitmap decodeAndOrient(File file, boolean isFrontCamera, boolean isMirrorSelfie) {
         Bitmap bitmap = decodeFile(file.getAbsolutePath());
         if (bitmap == null) {
             return null;
@@ -104,10 +129,17 @@ public final class CameraUtils {
             // Không đọc được EXIF thì giữ nguyên ảnh gốc.
         }
 
-        return rotation == 0 ? bitmap : rotateBitmap(bitmap, rotation);
+        Bitmap oriented = rotation == 0 ? bitmap : rotateBitmap(bitmap, rotation);
+        if (isFrontCamera && isMirrorSelfie) {
+            oriented = flipHorizontally(oriented);
+        }
+        return oriented;
     }
 
     private static int calculateInSampleSize(int width, int height, int maxSize) {
+        if (maxSize <= 0) {
+            return 1;
+        }
         int sampleSize = 1;
         int longestSide = Math.max(width, height);
         while (longestSide / sampleSize > maxSize) {
@@ -130,22 +162,118 @@ public final class CameraUtils {
         return rotated;
     }
 
-    // ================= Ghép ảnh theo layout =================
+    public static Bitmap flipHorizontally(Bitmap source) {
+        if (source == null) {
+            return null;
+        }
+        Matrix matrix = new Matrix();
+        matrix.postScale(-1, 1, source.getWidth() / 2f, source.getHeight() / 2f);
+        Bitmap flipped = Bitmap.createBitmap(
+                source, 0, 0, source.getWidth(), source.getHeight(), matrix, true);
+        if (flipped != source) {
+            source.recycle();
+        }
+        return flipped;
+    }
 
     /**
-     * Ghép các tấm ảnh đã chụp thành một bức ảnh hoàn chỉnh theo bố cục.
+     * Xử lý ảnh JPEG từ ImageCapture (OnImageCapturedCallback):
+     * 1. Giải mã full-resolution.
+     * 2. Áp dụng cropRect của CameraX ViewPort (nếu có).
+     * 3. Xoay theo rotationDegrees của ImageProxy.
+     * 4. Chỉ center-crop bổ sung nếu tỷ lệ vẫn lệch so với ô đích (ví dụ HAL bỏ qua cropRect).
+     * 5. Lật gương đúng 1 lần nếu là camera trước và Mirror Selfie đang bật.
+     */
+    public static Bitmap processCapturedJpeg(byte[] jpegBytes,
+                                             Rect cropRect,
+                                             int rotationDegrees,
+                                             int targetWidth,
+                                             int targetHeight,
+                                             boolean isFrontCamera,
+                                             boolean isMirrorSelfie) {
+        if (jpegBytes == null || jpegBytes.length == 0) {
+            return null;
+        }
+        Bitmap raw = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.length);
+        if (raw == null) {
+            return null;
+        }
+        return cropAndOrientBitmap(raw, cropRect, rotationDegrees, targetWidth, targetHeight,
+                isFrontCamera, isMirrorSelfie);
+    }
+
+    /**
+     * Cắt theo cropRect, xoay, đảm bảo tỷ lệ khớp target và lật gương nếu cần.
+     */
+    public static Bitmap cropAndOrientBitmap(Bitmap raw,
+                                             Rect cropRect,
+                                             int rotationDegrees,
+                                             int targetWidth,
+                                             int targetHeight,
+                                             boolean isFrontCamera,
+                                             boolean isMirrorSelfie) {
+        if (raw == null) {
+            return null;
+        }
+        Bitmap working = raw;
+
+        // 1. Áp dụng cropRect trong hệ tọa độ buffer gốc (trước khi xoay)
+        if (cropRect != null && !cropRect.isEmpty()) {
+            Rect safe = new Rect(
+                    Math.max(0, cropRect.left),
+                    Math.max(0, cropRect.top),
+                    Math.min(working.getWidth(), cropRect.right),
+                    Math.min(working.getHeight(), cropRect.bottom)
+            );
+            if (safe.width() > 0 && safe.height() > 0
+                    && (safe.width() < working.getWidth() || safe.height() < working.getHeight())) {
+                Bitmap cropped = Bitmap.createBitmap(
+                        working, safe.left, safe.top, safe.width(), safe.height());
+                if (cropped != working) {
+                    working.recycle();
+                }
+                working = cropped;
+            }
+        }
+
+        // 2. Xoay theo rotationDegrees từ CameraX
+        if (rotationDegrees != 0) {
+            working = rotateBitmap(working, rotationDegrees);
+        }
+
+        // 3. Kiểm tra tỷ lệ sau cropRect + xoay; chỉ crop bổ sung nếu tỷ lệ lệch > 1%
+        if (targetWidth > 0 && targetHeight > 0) {
+            float targetRatio = targetWidth / (float) targetHeight;
+            float currentRatio = working.getWidth() / (float) working.getHeight();
+            if (Math.abs(currentRatio - targetRatio) > 0.01f) {
+                working = centerCrop(working, targetWidth, targetHeight);
+            } else if (working.getWidth() != targetWidth || working.getHeight() != targetHeight) {
+                Bitmap scaled = Bitmap.createScaledBitmap(working, targetWidth, targetHeight, true);
+                if (scaled != working) {
+                    working.recycle();
+                }
+                working = scaled;
+            }
+        }
+
+        // 4. Mirror đúng 1 lần cho camera trước khi bật Mirror Selfie
+        if (isFrontCamera && isMirrorSelfie) {
+            working = flipHorizontally(working);
+        }
+
+        return working;
+    }
+
+    // ================= Ghép ảnh theo LayoutGeometry =================
+
+    /**
+     * Ghép các tấm ảnh đã chụp thành một bức ảnh hoàn chỉnh chuẩn hóa theo LayoutGeometry.
      */
     public static Bitmap composeCollage(List<Bitmap> shots, LayoutConfig layout) {
-        int rows = Math.max(1, layout.getRows());
-        int columns = Math.max(1, layout.getColumns());
-        int frameCount = Math.max(1, layout.getFrameCount());
-
-        int cellSize = 900;
-        int gap = 24;
-        int padding = 24;
-
-        int outputWidth = columns * cellSize + (columns + 1) * gap;
-        int outputHeight = rows * cellSize + (rows + 1) * gap;
+        LayoutGeometry geometry = LayoutGeometry.forLayout(layout);
+        int outputWidth = geometry.getCanvasWidth();
+        int outputHeight = geometry.getCanvasHeight();
+        List<RectF> cellRects = geometry.getCellRects();
 
         Bitmap output = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(output);
@@ -153,19 +281,9 @@ public final class CameraUtils {
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         Path clipPath = new Path();
-        RectF cellRect = new RectF();
 
-        for (int i = 0; i < frameCount; i++) {
-            int row = i / columns;
-            int column = i % columns;
-            if (row >= rows) {
-                break;
-            }
-
-            int left = gap + column * (cellSize + gap);
-            int top = padding + row * (cellSize + gap);
-
-            cellRect.set(left, top, left + cellSize, top + cellSize);
+        for (int i = 0; i < cellRects.size(); i++) {
+            RectF cellRect = cellRects.get(i);
             clipPath.reset();
             clipPath.addRoundRect(cellRect, 28f, 28f, Path.Direction.CW);
 
@@ -173,10 +291,14 @@ public final class CameraUtils {
             canvas.clipPath(clipPath);
             canvas.drawColor(Color.WHITE);
             if (i < shots.size()) {
-                Bitmap cell = centerCrop(shots.get(i), cellSize, cellSize);
-                canvas.drawBitmap(cell, left, top, paint);
-                if (cell != shots.get(i)) {
-                    cell.recycle();
+                int targetW = Math.round(cellRect.width());
+                int targetH = Math.round(cellRect.height());
+                Bitmap cell = centerCrop(shots.get(i), targetW, targetH);
+                if (cell != null) {
+                    canvas.drawBitmap(cell, cellRect.left, cellRect.top, paint);
+                    if (cell != shots.get(i)) {
+                        cell.recycle();
+                    }
                 }
             }
             canvas.restore();
@@ -208,16 +330,17 @@ public final class CameraUtils {
     // ================= Lưu ảnh =================
 
     /**
-     * Lưu bitmap vào cache nội bộ và trả về đường dẫn tuyệt đối để truyền qua Intent.
+     * Lưu bitmap trung gian vào cache dưới dạng PNG không mất dữ liệu (lossless).
      */
-    public static String saveBitmapToCache(Context context, Bitmap bitmap, String name) {
+    public static String saveBitmapToCachePng(Context context, Bitmap bitmap, String name) {
+        if (bitmap == null) return null;
         File dir = new File(context.getCacheDir(), CACHE_FOLDER);
         if (!dir.exists() && !dir.mkdirs()) {
             return null;
         }
-        File file = new File(dir, name + ".jpg");
+        File file = new File(dir, name + ".png");
         try (OutputStream out = new FileOutputStream(file)) {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out);
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
             return file.getAbsolutePath();
         } catch (IOException e) {
             return null;
@@ -225,16 +348,107 @@ public final class CameraUtils {
     }
 
     /**
-     * Lưu ảnh vào thư viện ảnh của máy (Pictures/PhotoboothStudio).
+     * Lưu bitmap vào cache nội bộ dưới dạng JPEG theo chất lượng cài đặt.
      */
-    public static boolean saveBitmapToGallery(Context context, Bitmap bitmap, String displayName) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return saveToMediaStore(context, bitmap, displayName);
-        }
-        return saveToLegacyStorage(context, bitmap, displayName);
+    public static String saveBitmapToCache(Context context, Bitmap bitmap, String name) {
+        int quality = SharedPrefManager.getInstance(context).getOutputQuality();
+        return saveBitmapToCacheJpeg(context, bitmap, name, quality);
     }
 
-    private static boolean saveToMediaStore(Context context, Bitmap bitmap, String displayName) {
+    /**
+     * Lưu bitmap vào cache nội bộ dưới dạng JPEG với chất lượng chỉ định.
+     */
+    public static String saveBitmapToCacheJpeg(Context context, Bitmap bitmap, String name, int quality) {
+        if (bitmap == null) return null;
+        File dir = new File(context.getCacheDir(), CACHE_FOLDER);
+        if (!dir.exists() && !dir.mkdirs()) {
+            return null;
+        }
+        File file = new File(dir, name + ".jpg");
+        try (OutputStream out = new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out);
+            return file.getAbsolutePath();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Sao chép trực tiếp file JPEG đã xuất (giữ nguyên độ phân giải và chất lượng) vào thư viện máy.
+     */
+    public static boolean saveFileToGallery(Context context, String sourcePath, String displayName) {
+        if (sourcePath == null) return false;
+        File srcFile = new File(sourcePath);
+        if (!srcFile.exists()) return false;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, displayName + ".jpg");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/PhotoboothStudio");
+
+            Uri uri = context.getContentResolver()
+                    .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) return false;
+
+            try (InputStream in = new FileInputStream(srcFile);
+                 OutputStream out = context.getContentResolver().openOutputStream(uri)) {
+                if (out == null) return false;
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                return true;
+            } catch (IOException e) {
+                return false;
+            }
+        } else {
+            @SuppressWarnings("deprecation")
+            File dir = new File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    "PhotoboothStudio");
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            File destFile = new File(dir, displayName + ".jpg");
+            try (InputStream in = new FileInputStream(srcFile);
+                 OutputStream out = new FileOutputStream(destFile)) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+            } catch (IOException e) {
+                return false;
+            }
+            MediaScannerConnection.scanFile(
+                    context,
+                    new String[]{destFile.getAbsolutePath()},
+                    new String[]{"image/jpeg"},
+                    null);
+            return true;
+        }
+    }
+
+    /**
+     * Lưu ảnh vào thư viện ảnh của máy (Pictures/PhotoboothStudio) với chất lượng mặc định từ cài đặt.
+     */
+    public static boolean saveBitmapToGallery(Context context, Bitmap bitmap, String displayName) {
+        int quality = SharedPrefManager.getInstance(context).getOutputQuality();
+        return saveBitmapToGallery(context, bitmap, displayName, quality);
+    }
+
+    /**
+     * Lưu ảnh vào thư viện ảnh của máy với chất lượng tùy chỉnh (75, 85, 95...).
+     */
+    public static boolean saveBitmapToGallery(Context context, Bitmap bitmap, String displayName, int quality) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return saveToMediaStore(context, bitmap, displayName, quality);
+        }
+        return saveToLegacyStorage(context, bitmap, displayName, quality);
+    }
+
+    private static boolean saveToMediaStore(Context context, Bitmap bitmap, String displayName, int quality) {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, displayName + ".jpg");
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
@@ -251,14 +465,14 @@ public final class CameraUtils {
             if (out == null) {
                 return false;
             }
-            return bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out);
+            return bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out);
         } catch (IOException e) {
             return false;
         }
     }
 
     @SuppressWarnings("deprecation")
-    private static boolean saveToLegacyStorage(Context context, Bitmap bitmap, String displayName) {
+    private static boolean saveToLegacyStorage(Context context, Bitmap bitmap, String displayName, int quality) {
         File dir = new File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
                 "PhotoboothStudio");
@@ -268,7 +482,7 @@ public final class CameraUtils {
 
         File file = new File(dir, displayName + ".jpg");
         try (OutputStream out = new FileOutputStream(file)) {
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)) {
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) {
                 return false;
             }
         } catch (IOException e) {
@@ -283,3 +497,4 @@ public final class CameraUtils {
         return true;
     }
 }
+

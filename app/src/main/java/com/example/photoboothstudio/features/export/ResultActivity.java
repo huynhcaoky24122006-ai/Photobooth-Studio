@@ -93,7 +93,8 @@ public class ResultActivity extends AppCompatActivity {
         layoutQr = findViewById(R.id.layoutQr);
 
         imagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
-        resultBitmap = CameraUtils.decodeFile(imagePath);
+        // Giải mã bản preview vừa đủ hiển thị mượt mà; khi lưu vẫn dùng file gốc độ phân giải đầy đủ.
+        resultBitmap = CameraUtils.decodeFile(imagePath, 2048);
         if (resultBitmap == null) {
             Toast.makeText(this, "Không tìm thấy ảnh kết quả.", Toast.LENGTH_LONG).show();
             finish();
@@ -223,20 +224,30 @@ public class ResultActivity extends AppCompatActivity {
         }
     }
 
-    /** Lưu vào thư viện máy; nếu là Member thì tiếp tục tải lên Kho Ảnh. */
+    /** Lưu vào thư viện máy từ file gốc (giữ nguyên độ phân giải & quality); nếu là Member thì tải lên Kho Ảnh. */
     private void saveImageToGallery() {
-        if (resultBitmap == null || saving) {
+        if (imagePath == null || saving) {
             return;
         }
         saving = true;
-        final Bitmap bitmap = resultBitmap;
         final String displayName = "photobooth_" + System.currentTimeMillis();
 
         new Thread(() -> {
-            boolean success = CameraUtils.saveBitmapToGallery(
-                    getApplicationContext(), bitmap, displayName);
+            boolean success = CameraUtils.saveFileToGallery(
+                    getApplicationContext(), imagePath, displayName);
+            if (!success) {
+                Bitmap fullBitmap = CameraUtils.decodeFile(imagePath, 0);
+                if (fullBitmap != null) {
+                    success = CameraUtils.saveBitmapToGallery(
+                            getApplicationContext(), fullBitmap, displayName);
+                    if (!fullBitmap.isRecycled()) {
+                        fullBitmap.recycle();
+                    }
+                }
+            }
+            final boolean finalSuccess = success;
             runOnUiThread(() -> {
-                if (!success) {
+                if (!finalSuccess) {
                     saving = false;
                     CustomAlertDialog.showError(this, "Lưu ảnh thất bại",
                             "Không thể lưu ảnh vào bộ nhớ. Vui lòng thử lại.");
@@ -261,8 +272,9 @@ public class ResultActivity extends AppCompatActivity {
     }
 
     private void uploadToCloud() {
-        // Mặc định riêng tư: chỉ chủ sở hữu xem được.
-        PhotoRepository.getInstance(this).saveMemberPhoto(imagePath, true,
+        String defaultPrivacy = SharedPrefManager.getInstance(this).getDefaultPrivacy();
+        boolean isPrivate = !"PUBLIC".equalsIgnoreCase(defaultPrivacy);
+        PhotoRepository.getInstance(this).saveMemberPhoto(imagePath, isPrivate,
                 new PhotoRepository.RepoCallback<Photo>() {
                     @Override
                     public void onSuccess(Photo photo) {

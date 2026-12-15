@@ -67,7 +67,7 @@
 
     </LinearLayout>
 
-    <!-- Thanh lọc tài nguyên (Tất cả / Free / VIP / Đã mua) -->
+    <!-- Thanh lọc tài nguyên (Tất cả / Đã sở hữu / Chưa mua / VIP) -->
     <HorizontalScrollView
         android:id="@+id/scrollResourceFilters"
         android:layout_width="match_parent"
@@ -95,12 +95,20 @@
                 android:text="Tất cả" />
 
             <com.google.android.material.chip.Chip
+                android:id="@+id/chipFilterOwned"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Đã sở hữu" />
+
+            <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterFree"
                 style="@style/Widget.Material3.Chip.Assist"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
-                android:text="Free" />
+                android:text="Chưa mua" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterVip"
@@ -109,14 +117,6 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:text="VIP" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipFilterOwned"
-                style="@style/Widget.Material3.Chip.Assist"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checkable="true"
-                android:text="Đã mua" />
 
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
@@ -188,7 +188,8 @@
     <FrameLayout
         android:id="@+id/panelContainer"
         android:layout_width="match_parent"
-        android:layout_height="132dp"
+        android:layout_height="wrap_content"
+        android:minHeight="148dp"
         android:background="@color/white"
         android:paddingTop="6dp"
         android:paddingBottom="6dp">
@@ -196,13 +197,13 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvFrames"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="12dp"
-            android:paddingTop="8dp"
+            android:paddingTop="4dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="8dp" />
+            android:paddingBottom="4dp" />
 
         <HorizontalScrollView
             android:id="@+id/scrollStickers"

@@ -23,18 +23,48 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="@string/gallery_title"
+            android:text="Thư viện &amp; Kho đồ"
             android:textColor="@color/deep_teal"
             android:textSize="18sp"
             android:textStyle="bold" />
 
     </LinearLayout>
 
+    <!-- Tab Layout -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabLayoutInventory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/white"
+        app:tabIndicatorColor="@color/coral_pink"
+        app:tabIndicatorHeight="3dp"
+        app:tabMode="fixed"
+        app:tabSelectedTextColor="@color/coral_pink"
+        app:tabTextColor="@color/gray_dark">
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Ảnh của tôi" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Frame của tôi" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sticker của tôi" />
+
+    </com.google.android.material.tabs.TabLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
+        <!-- RecyclerView cho Photos -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvPhotos"
             android:layout_width="match_parent"
@@ -42,6 +72,26 @@
             android:clipToPadding="false"
             android:overScrollMode="never"
             android:padding="5dp" />
+
+        <!-- RecyclerView cho Frames sở hữu -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvOwnedFrames"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:padding="8dp"
+            android:visibility="gone" />
+
+        <!-- RecyclerView cho Stickers sở hữu -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvOwnedStickers"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:padding="8dp"
+            android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/progressLoading"

@@ -26,7 +26,10 @@ public final class FrameMapper {
                 entity.isVIP(),
                 entity.getPriceInCoins(),
                 entity.getCategory(),
-                entity.getTargetLayout()
+                entity.getTargetLayout(),
+                entity.getCanvasWidth(),
+                entity.getCanvasHeight(),
+                entity.getPhotoWindows()
         );
     }
 
@@ -42,7 +45,10 @@ public final class FrameMapper {
                 model.isVIP(),
                 model.getPriceInCoins(),
                 model.getCategory(),
-                model.getTargetLayout()
+                model.getTargetLayout(),
+                model.getCanvasWidth(),
+                model.getCanvasHeight(),
+                model.getPhotoWindows()
         );
     }
 

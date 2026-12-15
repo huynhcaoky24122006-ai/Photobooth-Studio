@@ -9,19 +9,20 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.Frame;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.List;
 
 /**
  * FrameAdapter - hiển thị danh sách khung ảnh trong EditorActivity.
- * Giai đoạn này khung được lấy từ res/drawable thay vì Firebase Storage.
  */
 public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHolder> {
 
@@ -33,17 +34,45 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         boolean isLocked(@NonNull Frame frame);
     }
 
+    public interface StatusEvaluator {
+        @NonNull
+        ResourceStatusHelper.Status getStatus(@NonNull Frame frame);
+    }
+
     private final List<Frame> frames;
     private final OnFrameSelectedListener listener;
     private final LockEvaluator lockEvaluator;
+    private final StatusEvaluator statusEvaluator;
     private int selectedPosition;
 
     public FrameAdapter(List<Frame> frames,
                         OnFrameSelectedListener listener,
                         @NonNull LockEvaluator lockEvaluator) {
+        this(frames, listener, lockEvaluator, frame ->
+                frame.isVIP() ? ResourceStatusHelper.Status.VIP : ResourceStatusHelper.Status.NOT_PURCHASED);
+    }
+
+    public FrameAdapter(List<Frame> frames,
+                        OnFrameSelectedListener listener,
+                        @NonNull LockEvaluator lockEvaluator,
+                        @NonNull StatusEvaluator statusEvaluator) {
         this.frames = frames;
         this.listener = listener;
         this.lockEvaluator = lockEvaluator;
+        this.statusEvaluator = statusEvaluator;
+    }
+
+    public void selectFrameById(@Nullable String frameId) {
+        if (frameId == null) return;
+        for (int i = 0; i < frames.size(); i++) {
+            if (frameId.equals(frames.get(i).getId())) {
+                int old = selectedPosition;
+                selectedPosition = i;
+                notifyItemChanged(old);
+                notifyItemChanged(selectedPosition);
+                return;
+            }
+        }
     }
 
     @NonNull
@@ -66,8 +95,34 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
                 .placeholder(R.drawable.ic_frame_none)
                 .error(R.drawable.ic_frame_none)
                 .into(holder.imgPreview);
-        holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
-        holder.ivLock.setVisibility(lockEvaluator.isLocked(frame) ? View.VISIBLE : View.GONE);
+
+        boolean isNone = "frame_none".equals(frame.getId());
+        if (isNone) {
+            holder.tvVipBadge.setVisibility(View.GONE);
+            holder.ivLock.setVisibility(View.GONE);
+            holder.tvStatusBadge.setVisibility(View.GONE);
+        } else {
+            ResourceStatusHelper.Status status = statusEvaluator.getStatus(frame);
+            holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
+            holder.ivLock.setVisibility(lockEvaluator.isLocked(frame) ? View.VISIBLE : View.GONE);
+            holder.tvStatusBadge.setVisibility(View.VISIBLE);
+            holder.tvStatusBadge.setText(status.getLabel());
+
+            int badgeColor;
+            switch (status) {
+                case OWNED:
+                    badgeColor = ContextCompat.getColor(context, R.color.muted_sage);
+                    break;
+                case VIP:
+                    badgeColor = ContextCompat.getColor(context, R.color.vip_gold);
+                    break;
+                case NOT_PURCHASED:
+                default:
+                    badgeColor = ContextCompat.getColor(context, R.color.gray_dark);
+                    break;
+            }
+            holder.tvStatusBadge.setTextColor(badgeColor);
+        }
 
         boolean selected = position == selectedPosition;
         holder.card.setStrokeWidth(dp(context, selected ? 3 : 1));
@@ -111,6 +166,7 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
         final ImageView ivLock;
         final TextView tvName;
         final TextView tvVipBadge;
+        final TextView tvStatusBadge;
 
         FrameViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -119,6 +175,7 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
             ivLock = itemView.findViewById(R.id.ivLock);
             tvName = itemView.findViewById(R.id.tvFrameName);
             tvVipBadge = itemView.findViewById(R.id.tvVipBadge);
+            tvStatusBadge = itemView.findViewById(R.id.tvStatusBadge);
         }
     }
 }

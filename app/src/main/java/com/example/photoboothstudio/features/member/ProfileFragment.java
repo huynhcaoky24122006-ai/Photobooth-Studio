@@ -1,7 +1,7 @@
 package com.example.photoboothstudio.features.member;
 
-import android.content.Intent;
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,37 +11,44 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.remote.FeaturedService;
 import com.example.photoboothstudio.data.remote.FirebaseStorageHelper;
 import com.example.photoboothstudio.data.repository.AuthRepository;
+import com.example.photoboothstudio.data.repository.PhotoRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.auth.WelcomeActivity;
 import com.example.photoboothstudio.features.rewards.DailyCheckinActivity;
+import com.example.photoboothstudio.features.settings.SettingsActivity;
+import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.models.User;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.text.NumberFormat;
+import java.util.List;
 import java.util.Locale;
 
 public class ProfileFragment extends Fragment {
 
     private ImageView imgAvatar;
     private TextView tvUserName, tvUserEmail, tvUserRole, tvCoinBalance;
-    private LinearLayout btnDailyCheckin, btnLogout;
+    private TextView tvStatPhotos, tvStatFrames, tvStatStickers;
+    private LinearLayout btnDailyCheckin, btnLogout, btnNavInventory, btnNavSettings;
 
     private AuthRepository authRepository;
+    private PhotoRepository photoRepository;
     private SharedPrefManager prefs;
     private ListenerRegistration userRealtimeListener;
     private ListenerRegistration featuredInviteListener, featuredCoverListener;
@@ -63,6 +70,7 @@ public class ProfileFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         authRepository = AuthRepository.getInstance(requireContext());
+        photoRepository = PhotoRepository.getInstance(requireContext());
         prefs = SharedPrefManager.getInstance(requireContext());
 
         initViews(view);
@@ -80,6 +88,7 @@ public class ProfileFragment extends Fragment {
         super.onStart();
         startRealtimeUserListener();
         startFeaturedListeners();
+        loadPhotoStats();
     }
 
     @Override
@@ -172,8 +181,14 @@ public class ProfileFragment extends Fragment {
         tvUserRole = view.findViewById(R.id.tvUserRole);
         tvCoinBalance = view.findViewById(R.id.tvCoinBalance);
 
+        tvStatPhotos = view.findViewById(R.id.tvStatPhotos);
+        tvStatFrames = view.findViewById(R.id.tvStatFrames);
+        tvStatStickers = view.findViewById(R.id.tvStatStickers);
+
         btnDailyCheckin = view.findViewById(R.id.btnDailyCheckin);
         btnLogout = view.findViewById(R.id.btnLogout);
+        btnNavInventory = view.findViewById(R.id.btnNavInventory);
+        btnNavSettings = view.findViewById(R.id.btnNavSettings);
 
         // Nạp trước dữ liệu từ Cache SharedPreferences để UI không bị trống
         String cachedName = prefs.getUserName();
@@ -192,6 +207,33 @@ public class ProfileFragment extends Fragment {
         });
 
         btnLogout.setOnClickListener(v -> showLogoutConfirmationDialog());
+
+        btnNavInventory.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).switchTab(MainActivity.TAB_GALLERY);
+            } else {
+                startActivity(new Intent(requireContext(), GalleryActivity.class));
+            }
+        });
+
+        btnNavSettings.setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), SettingsActivity.class));
+        });
+    }
+
+    private void loadPhotoStats() {
+        photoRepository.getCachedPhotos(new PhotoRepository.RepoCallback<List<Photo>>() {
+            @Override
+            public void onSuccess(List<Photo> photos) {
+                if (isAdded() && tvStatPhotos != null) {
+                    tvStatPhotos.setText(String.valueOf(photos != null ? photos.size() : 0));
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+            }
+        });
     }
 
     private void startRealtimeUserListener() {
@@ -243,6 +285,13 @@ public class ProfileFragment extends Fragment {
         }
 
         tvCoinBalance.setText(NumberFormat.getNumberInstance(Locale.US).format(user.getCoins()));
+
+        if (tvStatFrames != null) {
+            tvStatFrames.setText(String.valueOf(user.getUnlockedFrameIds() != null ? user.getUnlockedFrameIds().size() : 0));
+        }
+        if (tvStatStickers != null) {
+            tvStatStickers.setText(String.valueOf(user.getUnlockedStickerIds() != null ? user.getUnlockedStickerIds().size() : 0));
+        }
     }
 
     private void showLogoutConfirmationDialog() {

@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -38,16 +39,20 @@ import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.data.repository.ResourceRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
+import com.example.photoboothstudio.features.camera.CameraActivity;
 import com.example.photoboothstudio.features.export.ResultActivity;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.LayoutConfig;
+import com.example.photoboothstudio.models.LayoutGeometry;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 
@@ -63,9 +68,10 @@ public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
     public static final String EXTRA_LAYOUT_CONFIG = "extra_layout_config";
+    private static final int MAX_PREVIEW_SIZE = 1600;
 
     public enum ResourceFilter {
-        ALL, FREE, VIP, OWNED
+        ALL, OWNED, NOT_PURCHASED, VIP
     }
 
     private FrameLayout canvasArea;
@@ -88,14 +94,21 @@ public class EditorActivity extends AppCompatActivity {
     private TextView tabSticker;
     private TextView tabFilter;
 
-    private Bitmap sourceBitmap;
+    private String sourceImagePath;
+    private int originalWidth;
+    private int originalHeight;
+    private Bitmap sourceBitmap; // Preview bitmap cho Editor UI
     private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
     private ResourceFilter currentResourceFilter = ResourceFilter.ALL;
     private LayoutConfig layoutConfig;
 
     private User currentUser;
+    private boolean userLoaded;
     private View selectedSticker;
     private Frame currentSelectedFrame;
+    private Bitmap currentFrameRawBitmap;
+    private String pendingFrameId;
+    private String pendingStickerId;
     private int loadingResourceBatches;
 
     private final List<Frame> allFrames = new ArrayList<>();
@@ -117,14 +130,31 @@ public class EditorActivity extends AppCompatActivity {
 
         initViews();
 
-        String imagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
+        sourceImagePath = getIntent().getStringExtra(EXTRA_IMAGE_PATH);
         layoutConfig = (LayoutConfig) getIntent().getSerializableExtra(EXTRA_LAYOUT_CONFIG);
+        if (savedInstanceState != null) {
+            pendingFrameId = savedInstanceState.getString(CameraActivity.EXTRA_SELECTED_FRAME_ID);
+            pendingStickerId = savedInstanceState.getString(CameraActivity.EXTRA_SELECTED_STICKER_ID);
+        }
+        if (pendingFrameId == null) {
+            pendingFrameId = getIntent().getStringExtra(CameraActivity.EXTRA_SELECTED_FRAME_ID);
+        }
+        if (pendingStickerId == null) {
+            pendingStickerId = getIntent().getStringExtra(CameraActivity.EXTRA_SELECTED_STICKER_ID);
+        }
 
-        sourceBitmap = CameraUtils.decodeFile(imagePath);
+        int[] dims = CameraUtils.getImageDimensions(sourceImagePath);
+        originalWidth = dims[0];
+        originalHeight = dims[1];
+        sourceBitmap = CameraUtils.decodeFile(sourceImagePath, MAX_PREVIEW_SIZE);
         if (sourceBitmap == null) {
             Toast.makeText(this, "Không tìm thấy ảnh để chỉnh sửa.", Toast.LENGTH_LONG).show();
             finish();
             return;
+        }
+        if (originalWidth <= 0 || originalHeight <= 0) {
+            originalWidth = sourceBitmap.getWidth();
+            originalHeight = sourceBitmap.getHeight();
         }
 
         ivPhoto.setImageBitmap(sourceBitmap);
@@ -138,6 +168,19 @@ public class EditorActivity extends AppCompatActivity {
         setupStickerList();
         setupFilterList();
         selectTab(0);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingFrameId != null) {
+            outState.putString(CameraActivity.EXTRA_SELECTED_FRAME_ID, pendingFrameId);
+        } else if (currentSelectedFrame != null && !"frame_none".equals(currentSelectedFrame.getId())) {
+            outState.putString(CameraActivity.EXTRA_SELECTED_FRAME_ID, currentSelectedFrame.getId());
+        }
+        if (pendingStickerId != null) {
+            outState.putString(CameraActivity.EXTRA_SELECTED_STICKER_ID, pendingStickerId);
+        }
     }
 
     private void initViews() {
@@ -245,9 +288,9 @@ public class EditorActivity extends AppCompatActivity {
 
     private void setupResourceFilters() {
         chipFilterAll.setOnClickListener(v -> applyResourceFilter(ResourceFilter.ALL));
-        chipFilterFree.setOnClickListener(v -> applyResourceFilter(ResourceFilter.FREE));
-        chipFilterVip.setOnClickListener(v -> applyResourceFilter(ResourceFilter.VIP));
         chipFilterOwned.setOnClickListener(v -> applyResourceFilter(ResourceFilter.OWNED));
+        chipFilterFree.setOnClickListener(v -> applyResourceFilter(ResourceFilter.NOT_PURCHASED));
+        chipFilterVip.setOnClickListener(v -> applyResourceFilter(ResourceFilter.VIP));
         chipFilterAll.setChecked(true);
     }
 
@@ -288,33 +331,18 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean matchesLayout(String targetLayout, String currentLayoutId) {
-        if (currentLayoutId == null || currentLayoutId.trim().isEmpty()) {
-            return true;
-        }
-
-        String curLayout = currentLayoutId.trim();
-        String tgtLayout = targetLayout != null ? targetLayout.trim() : "ALL";
-
-        // Đối với Strip 3: Chỉ cho phép các Khung thiết kế riêng cho Strip 3 (targetLayout = "layout_strip3")
-        if ("layout_strip3".equalsIgnoreCase(curLayout)) {
-            return "layout_strip3".equalsIgnoreCase(tgtLayout);
-        }
-
-        // Đối với các bố cục khác (1x1, 2x2): Cho phép khung dùng chung "ALL" hoặc khung khớp với bố cục hiện tại
-        if ("ALL".equalsIgnoreCase(tgtLayout)) {
-            return true;
-        }
-        return tgtLayout.equalsIgnoreCase(curLayout);
+        return FrameTemplateValidator.matchesLayout(targetLayout, currentLayoutId);
     }
 
     private boolean matchesFilter(boolean isVip, int price, String id, List<String> ownedIds) {
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(id, isVip, ownedIds);
         switch (currentResourceFilter) {
-            case FREE:
-                return !isVip && price <= 0;
-            case VIP:
-                return isVip;
             case OWNED:
-                return ownedIds.contains(id);
+                return status == ResourceStatusHelper.Status.OWNED;
+            case NOT_PURCHASED:
+                return status == ResourceStatusHelper.Status.NOT_PURCHASED;
+            case VIP:
+                return status == ResourceStatusHelper.Status.VIP;
             case ALL:
             default:
                 return true;
@@ -331,7 +359,11 @@ public class EditorActivity extends AppCompatActivity {
                 frame -> !"frame_none".equals(frame.getId()) && !canUseResource(frame.isVIP(),
                         frame.getPriceInCoins(),
                         currentUser != null && currentUser.getUnlockedFrameIds() != null
-                                ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId()));
+                                ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId()),
+                frame -> ResourceStatusHelper.getStatus(
+                        frame.getId(),
+                        frame.isVIP(),
+                        currentUser != null ? currentUser.getUnlockedFrameIds() : null));
         rvFrames.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         rvFrames.setAdapter(frameAdapter);
 
@@ -341,6 +373,7 @@ public class EditorActivity extends AppCompatActivity {
                 allFrames.clear();
                 allFrames.addAll(cachedFrames);
                 refreshFilteredLists();
+                tryApplyPendingInventoryFrame();
             }
 
             @Override public void onRemoteUpdated(List<Frame> remoteFrames) {
@@ -348,6 +381,7 @@ public class EditorActivity extends AppCompatActivity {
                 allFrames.clear();
                 allFrames.addAll(remoteFrames);
                 refreshFilteredLists();
+                tryApplyPendingInventoryFrame();
                 finishResourcesLoading();
             }
 
@@ -371,6 +405,7 @@ public class EditorActivity extends AppCompatActivity {
     private void applyFrameWithPermission(Frame frame) {
         if ("frame_none".equals(frame.getId()) || TextUtils.isEmpty(frame.getImageUrl())) {
             currentSelectedFrame = null;
+            currentFrameRawBitmap = null;
             ivFrame.setImageDrawable(null);
             ivFrame.setVisibility(View.GONE);
             return;
@@ -386,8 +421,9 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void applyFrame(Frame frame) {
-        currentSelectedFrame = frame;
         if (frame == null || TextUtils.isEmpty(frame.getImageUrl())) {
+            currentSelectedFrame = null;
+            currentFrameRawBitmap = null;
             ivFrame.setImageDrawable(null);
             ivFrame.setVisibility(View.GONE);
             return;
@@ -413,7 +449,21 @@ public class EditorActivity extends AppCompatActivity {
                     @Override
                     public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
                         if (isFinishing() || isDestroyed()) return;
-                        renderCompositeFrame(resource);
+                        String currentLayoutId = layoutConfig != null ? layoutConfig.getId() : LayoutGeometry.LAYOUT_1X1;
+                        FrameTemplateValidator.ValidationResult validation =
+                                FrameTemplateValidator.validate(frame, resource, currentLayoutId);
+                        if (!validation.isValid()) {
+                            CustomAlertDialog.showWarning(EditorActivity.this,
+                                    "Frame không tương thích", validation.getSummaryMessage());
+                            return;
+                        }
+                        if (validation.hasWarnings()) {
+                            Toast.makeText(EditorActivity.this,
+                                    validation.getSummaryMessage(), Toast.LENGTH_LONG).show();
+                        }
+                        currentSelectedFrame = frame;
+                        currentFrameRawBitmap = resource;
+                        renderCompositeFrame(frame, resource);
                     }
 
                     @Override
@@ -422,7 +472,7 @@ public class EditorActivity extends AppCompatActivity {
                 });
     }
 
-    private void renderCompositeFrame(@NonNull Bitmap frameBitmap) {
+    private void renderCompositeFrame(@NonNull Frame frame, @NonNull Bitmap frameBitmap) {
         if (sourceBitmap == null) {
             ivFrame.setImageBitmap(frameBitmap);
             ivFrame.setVisibility(View.VISIBLE);
@@ -432,54 +482,42 @@ public class EditorActivity extends AppCompatActivity {
         int bitmapW = sourceBitmap.getWidth();
         int bitmapH = sourceBitmap.getHeight();
 
-        String targetLayout = currentSelectedFrame != null ? currentSelectedFrame.getTargetLayout() : "ALL";
-
-        // Nếu là khung dành riêng cho bố cục cụ thể (layout_strip3, layout_2x2, layout_1x1): phủ trùm toàn bộ canvas!
-        if (!"ALL".equalsIgnoreCase(targetLayout)) {
-            Bitmap fullOverlay = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(fullOverlay);
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            RectF fullRect = new RectF(0, 0, bitmapW, bitmapH);
-            canvas.drawBitmap(frameBitmap, null, fullRect, paint);
-
-            ivFrame.setImageBitmap(fullOverlay);
-            ivFrame.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay) cho cả 1x1, 2x2 và Strip 3!
-        int rows = layoutConfig != null ? Math.max(1, layoutConfig.getRows()) : 1;
-        int cols = layoutConfig != null ? Math.max(1, layoutConfig.getColumns()) : 1;
-        int frameCount = layoutConfig != null ? Math.max(1, layoutConfig.getFrameCount()) : 1;
-
-        if (rows == 1 && cols == 1) {
-            ivFrame.setImageBitmap(frameBitmap);
-            ivFrame.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        int cellSize = 900;
-        int gap = 24;
-        int padding = 24;
-
         Bitmap composite = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(composite);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        RectF cellRect = new RectF();
-
-        for (int i = 0; i < frameCount; i++) {
-            int row = i / cols;
-            int col = i % cols;
-
-            int left = gap + col * (cellSize + gap);
-            int top = padding + row * (cellSize + gap);
-
-            cellRect.set(left, top, left + cellSize, top + cellSize);
-            canvas.drawBitmap(frameBitmap, null, cellRect, paint);
-        }
+        drawFrameToCanvas(canvas, frame, frameBitmap, bitmapW, bitmapH);
 
         ivFrame.setImageBitmap(composite);
         ivFrame.setVisibility(View.VISIBLE);
+    }
+
+    private void drawFrameToCanvas(@NonNull Canvas canvas,
+                                   @NonNull Frame frame,
+                                   @NonNull Bitmap frameBitmap,
+                                   int canvasW,
+                                   int canvasH) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+        // Template toàn canvas (targetLayout cụ thể hoặc có metadata photoWindows)
+        if (FrameTemplateValidator.isFullCanvasTemplate(frame)) {
+            RectF fullRect = new RectF(0, 0, canvasW, canvasH);
+            canvas.drawBitmap(frameBitmap, null, fullRect, paint);
+            return;
+        }
+
+        // Frame dùng chung "ALL" kiểu cũ (per-cell overlay)
+        LayoutGeometry geometry = LayoutGeometry.forLayout(layoutConfig);
+        List<RectF> cellRects = geometry.getCellRects();
+        float scaleX = canvasW / (float) geometry.getCanvasWidth();
+        float scaleY = canvasH / (float) geometry.getCanvasHeight();
+
+        for (RectF cellRect : cellRects) {
+            RectF scaledRect = new RectF(
+                    cellRect.left * scaleX,
+                    cellRect.top * scaleY,
+                    cellRect.right * scaleX,
+                    cellRect.bottom * scaleY);
+            canvas.drawBitmap(frameBitmap, null, scaledRect, paint);
+        }
     }
 
     // ================= Sticker & Xóa Sticker =================
@@ -514,6 +552,7 @@ public class EditorActivity extends AppCompatActivity {
                 allStickers.clear();
                 allStickers.addAll(stickers);
                 refreshFilteredLists();
+                tryApplyPendingInventorySticker();
             }
 
             @Override public void onRemoteUpdated(List<Sticker> stickers) {
@@ -521,6 +560,7 @@ public class EditorActivity extends AppCompatActivity {
                 allStickers.clear();
                 allStickers.addAll(stickers);
                 refreshFilteredLists();
+                tryApplyPendingInventorySticker();
                 finishResourcesLoading();
             }
 
@@ -633,20 +673,68 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
-        // 1. Đã sở hữu tài nguyên
-        if (ownedIds != null && ownedIds.contains(resourceId)) {
-            return true;
+        return ResourceStatusHelper.canUse(resourceId, isVipResource, priceInCoins, ownedIds, currentUser);
+    }
+
+    private void tryApplyPendingInventoryFrame() {
+        if (pendingFrameId == null || !userLoaded || allFrames.isEmpty()) {
+            return;
         }
-        // 2. Tài nguyên VIP: bắt buộc phải là VIP
-        if (isVipResource) {
-            return currentUser != null && currentUser.isVIP();
+        String targetId = pendingFrameId;
+        Frame found = null;
+        for (Frame f : allFrames) {
+            if (targetId.equals(f.getId())) {
+                found = f;
+                break;
+            }
         }
-        // 3. Tài nguyên không phải VIP và miễn phí
-        if (priceInCoins <= 0) {
-            return true;
+        if (found == null) {
+            return;
         }
-        // 4. Trả phí chưa sở hữu
-        return false;
+        pendingFrameId = null;
+
+        List<String> owned = currentUser != null && currentUser.getUnlockedFrameIds() != null
+                ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+        if (!canUseResource(found.isVIP(), found.getPriceInCoins(), owned, found.getId())) {
+            Toast.makeText(this, "Bạn không có quyền sử dụng Frame này.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String currentLayoutId = layoutConfig != null ? layoutConfig.getId() : LayoutGeometry.LAYOUT_1X1;
+        if (!matchesLayout(found.getTargetLayout(), currentLayoutId)) {
+            Toast.makeText(this, "Frame này chỉ hỗ trợ bố cục " + found.getTargetLayout()
+                    + ", không tương thích với " + currentLayoutId + ".", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (frameAdapter != null) {
+            frameAdapter.selectFrameById(found.getId());
+        }
+        applyFrame(found);
+    }
+
+    private void tryApplyPendingInventorySticker() {
+        if (pendingStickerId == null || !userLoaded || allStickers.isEmpty()) {
+            return;
+        }
+        String targetId = pendingStickerId;
+        Sticker found = null;
+        for (Sticker s : allStickers) {
+            if (targetId.equals(s.getId())) {
+                found = s;
+                break;
+            }
+        }
+        if (found == null) {
+            return;
+        }
+        pendingStickerId = null;
+
+        List<String> owned = currentUser != null && currentUser.getUnlockedStickerIds() != null
+                ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+        if (!canUseResource(found.isVIP(), found.getPriceInCoins(), owned, found.getId())) {
+            Toast.makeText(this, "Bạn không có quyền sử dụng Sticker này.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        addSticker(found.getImageUrl());
     }
 
     private void showResourceLocked(String message) {
@@ -706,17 +794,42 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
 
-        Bitmap output = Bitmap.createBitmap(
-                sourceBitmap.getWidth(), sourceBitmap.getHeight(), Bitmap.Config.ARGB_8888);
+        // Luôn nạp ảnh gốc full-resolution từ file nguồn (không dùng previewBitmap bị downsample)
+        Bitmap originalBitmap = CameraUtils.decodeFile(sourceImagePath, 0);
+        if (originalBitmap == null) {
+            originalBitmap = sourceBitmap;
+        }
+
+        int outW = originalBitmap.getWidth();
+        int outH = originalBitmap.getHeight();
+        Bitmap output = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(output);
         canvas.drawColor(Color.WHITE);
-        canvas.scale(
-                output.getWidth() / (float) viewWidth,
-                output.getHeight() / (float) viewHeight);
-        canvasContainer.draw(canvas);
 
-        String path = CameraUtils.saveBitmapToCache(
-                this, output, "edited_" + System.currentTimeMillis());
+        // 1. Vẽ ảnh gốc + filter ở đúng độ phân giải gốc
+        Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        if (currentFilter != null && currentFilter != FilterProcessor.FilterType.NONE) {
+            photoPaint.setColorFilter(new ColorMatrixColorFilter(FilterProcessor.buildMatrix(currentFilter)));
+        }
+        canvas.drawBitmap(originalBitmap, null, new RectF(0, 0, outW, outH), photoPaint);
+        if (originalBitmap != sourceBitmap && !originalBitmap.isRecycled()) {
+            originalBitmap.recycle();
+        }
+
+        // 2. Vẽ Frame ở đúng độ phân giải gốc
+        if (currentSelectedFrame != null && currentFrameRawBitmap != null && !currentFrameRawBitmap.isRecycled()) {
+            drawFrameToCanvas(canvas, currentSelectedFrame, currentFrameRawBitmap, outW, outH);
+        }
+
+        // 3. Vẽ Sticker theo tỷ lệ từ Editor View lên kích thước gốc
+        canvas.save();
+        canvas.scale(outW / (float) viewWidth, outH / (float) viewHeight);
+        stickerLayer.draw(canvas);
+        canvas.restore();
+
+        int quality = SharedPrefManager.getInstance(this).getOutputQuality();
+        String path = CameraUtils.saveBitmapToCacheJpeg(
+                this, output, "edited_" + System.currentTimeMillis(), quality);
         output.recycle();
 
         if (path == null) {
@@ -763,18 +876,26 @@ public class EditorActivity extends AppCompatActivity {
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
         if (uid == null) {
             currentUser = null;
+            userLoaded = true;
+            tryApplyPendingInventoryFrame();
+            tryApplyPendingInventorySticker();
             return;
         }
         FirestoreHelper.getInstance().getUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
             @Override public void onSuccess(User user) {
                 if (isFinishing() || isDestroyed()) return;
                 currentUser = user;
-                // Refresh frame list and sticker list UI with updated ownership & VIP state
+                userLoaded = true;
                 refreshFilteredLists();
+                tryApplyPendingInventoryFrame();
+                tryApplyPendingInventorySticker();
             }
             @Override public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
                 currentUser = null;
+                userLoaded = true;
+                tryApplyPendingInventoryFrame();
+                tryApplyPendingInventorySticker();
             }
         });
     }
