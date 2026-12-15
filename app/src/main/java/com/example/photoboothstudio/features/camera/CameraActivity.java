@@ -126,6 +126,14 @@ public class CameraActivity extends AppCompatActivity {
         cameraExecutor = Executors.newSingleThreadExecutor();
         faceAnalyzer = new FaceAnalyzer(this::onFacesDetected);
 
+        // Load default camera setting from SharedPreferences
+        String defaultCam = SharedPrefManager.getInstance(this).getDefaultCamera();
+        if ("front".equalsIgnoreCase(defaultCam)) {
+            currentLensFacing = CameraSelector.LENS_FACING_FRONT;
+        } else {
+            currentLensFacing = CameraSelector.LENS_FACING_BACK;
+        }
+
         setupLayoutList();
         setupCountdownChips();
         setupListeners();
@@ -359,6 +367,9 @@ public class CameraActivity extends AppCompatActivity {
                     @Override
                     public void onFinishCountdown() {
                         tvCountdown.setText("Chụp!");
+                        if (SharedPrefManager.getInstance(CameraActivity.this).isHapticFeedbackEnabled()) {
+                            previewView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        }
                         captureOneShot();
                     }
                 });
@@ -387,7 +398,9 @@ public class CameraActivity extends AppCompatActivity {
                             return;
                         }
 
-                        Bitmap shot = CameraUtils.decodeAndOrient(outputFile);
+                        boolean isFront = currentLensFacing == CameraSelector.LENS_FACING_FRONT;
+                        boolean isMirror = SharedPrefManager.getInstance(CameraActivity.this).isMirrorSelfieEnabled();
+                        Bitmap shot = CameraUtils.decodeAndOrient(outputFile, isFront, isMirror);
                         if (shot != null) {
                             capturedShots.add(shot);
                         }

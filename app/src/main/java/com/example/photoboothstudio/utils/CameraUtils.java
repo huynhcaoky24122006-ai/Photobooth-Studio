@@ -18,6 +18,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 
 import com.example.photoboothstudio.models.LayoutConfig;
+import com.example.photoboothstudio.models.LayoutGeometry;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -27,7 +28,7 @@ import java.util.List;
 
 /**
  * CameraUtils - các hàm hỗ trợ CameraX: tạo file, xoay ảnh theo EXIF,
- * ghép ảnh theo LayoutConfig và lưu ảnh ra bộ nhớ.
+ * lật gương selfie, ghép ảnh theo LayoutGeometry và lưu ảnh ra bộ nhớ.
  */
 public final class CameraUtils {
 
@@ -76,6 +77,13 @@ public final class CameraUtils {
      * Đọc ảnh CameraX vừa chụp và xoay đúng chiều theo EXIF.
      */
     public static Bitmap decodeAndOrient(File file) {
+        return decodeAndOrient(file, false, false);
+    }
+
+    /**
+     * Đọc ảnh CameraX vừa chụp, xoay EXIF và lật gương (Mirror Selfie) nếu chụp camera trước.
+     */
+    public static Bitmap decodeAndOrient(File file, boolean isFrontCamera, boolean isMirrorSelfie) {
         Bitmap bitmap = decodeFile(file.getAbsolutePath());
         if (bitmap == null) {
             return null;
@@ -104,7 +112,11 @@ public final class CameraUtils {
             // Không đọc được EXIF thì giữ nguyên ảnh gốc.
         }
 
-        return rotation == 0 ? bitmap : rotateBitmap(bitmap, rotation);
+        Bitmap oriented = rotation == 0 ? bitmap : rotateBitmap(bitmap, rotation);
+        if (isFrontCamera && isMirrorSelfie) {
+            oriented = flipHorizontally(oriented);
+        }
+        return oriented;
     }
 
     private static int calculateInSampleSize(int width, int height, int maxSize) {
@@ -130,22 +142,30 @@ public final class CameraUtils {
         return rotated;
     }
 
-    // ================= Ghép ảnh theo layout =================
+    public static Bitmap flipHorizontally(Bitmap source) {
+        if (source == null) {
+            return null;
+        }
+        Matrix matrix = new Matrix();
+        matrix.postScale(-1, 1, source.getWidth() / 2f, source.getHeight() / 2f);
+        Bitmap flipped = Bitmap.createBitmap(
+                source, 0, 0, source.getWidth(), source.getHeight(), matrix, true);
+        if (flipped != source) {
+            source.recycle();
+        }
+        return flipped;
+    }
+
+    // ================= Ghép ảnh theo LayoutGeometry =================
 
     /**
-     * Ghép các tấm ảnh đã chụp thành một bức ảnh hoàn chỉnh theo bố cục.
+     * Ghép các tấm ảnh đã chụp thành một bức ảnh hoàn chỉnh chuẩn hóa theo LayoutGeometry.
      */
     public static Bitmap composeCollage(List<Bitmap> shots, LayoutConfig layout) {
-        int rows = Math.max(1, layout.getRows());
-        int columns = Math.max(1, layout.getColumns());
-        int frameCount = Math.max(1, layout.getFrameCount());
-
-        int cellSize = 900;
-        int gap = 24;
-        int padding = 24;
-
-        int outputWidth = columns * cellSize + (columns + 1) * gap;
-        int outputHeight = rows * cellSize + (rows + 1) * gap;
+        LayoutGeometry geometry = LayoutGeometry.forLayout(layout);
+        int outputWidth = geometry.getCanvasWidth();
+        int outputHeight = geometry.getCanvasHeight();
+        List<RectF> cellRects = geometry.getCellRects();
 
         Bitmap output = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(output);
@@ -153,19 +173,9 @@ public final class CameraUtils {
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         Path clipPath = new Path();
-        RectF cellRect = new RectF();
 
-        for (int i = 0; i < frameCount; i++) {
-            int row = i / columns;
-            int column = i % columns;
-            if (row >= rows) {
-                break;
-            }
-
-            int left = gap + column * (cellSize + gap);
-            int top = padding + row * (cellSize + gap);
-
-            cellRect.set(left, top, left + cellSize, top + cellSize);
+        for (int i = 0; i < cellRects.size(); i++) {
+            RectF cellRect = cellRects.get(i);
             clipPath.reset();
             clipPath.addRoundRect(cellRect, 28f, 28f, Path.Direction.CW);
 
@@ -173,10 +183,14 @@ public final class CameraUtils {
             canvas.clipPath(clipPath);
             canvas.drawColor(Color.WHITE);
             if (i < shots.size()) {
-                Bitmap cell = centerCrop(shots.get(i), cellSize, cellSize);
-                canvas.drawBitmap(cell, left, top, paint);
-                if (cell != shots.get(i)) {
-                    cell.recycle();
+                int targetW = Math.round(cellRect.width());
+                int targetH = Math.round(cellRect.height());
+                Bitmap cell = centerCrop(shots.get(i), targetW, targetH);
+                if (cell != null) {
+                    canvas.drawBitmap(cell, cellRect.left, cellRect.top, paint);
+                    if (cell != shots.get(i)) {
+                        cell.recycle();
+                    }
                 }
             }
             canvas.restore();
@@ -283,3 +297,4 @@ public final class CameraUtils {
         return true;
     }
 }
+

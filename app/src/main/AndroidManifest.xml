@@ -89,6 +89,10 @@
             android:name=".features.shop.FrameShopActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".features.settings.SettingsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".features.admin.UserMgmtActivity" android:exported="false" />
         <activity android:name=".features.admin.ResourceMgmtActivity" android:exported="false" />
         <activity

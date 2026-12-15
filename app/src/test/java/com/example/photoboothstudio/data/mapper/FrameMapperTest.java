@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.example.photoboothstudio.data.local.entities.FrameEntity;
 import com.example.photoboothstudio.models.Frame;
+import com.example.photoboothstudio.models.PhotoWindow;
 
 import org.junit.Test;
 
@@ -27,6 +28,21 @@ public class FrameMapperTest {
         assertTrue(model.isVIP());
         assertEquals(100, model.getPriceInCoins());
         assertEquals("VINTAGE", model.getCategory());
+    }
+
+    @Test
+    public void toModel_withPhotoWindows_returnsMappedModel() {
+        PhotoWindow pw = new PhotoWindow(24, 24, 900, 900, 0);
+        FrameEntity entity = new FrameEntity("frame_spec", "Custom Frame", "http://example.com/spec.png",
+                false, 50, "CUTE", "layout_1x1", 948, 948, Arrays.asList(pw));
+        Frame model = FrameMapper.toModel(entity);
+
+        assertNotNull(model);
+        assertEquals(948, model.getCanvasWidth());
+        assertEquals(948, model.getCanvasHeight());
+        assertNotNull(model.getPhotoWindows());
+        assertEquals(1, model.getPhotoWindows().size());
+        assertEquals(0, model.getPhotoWindows().get(0).getIndex());
     }
 
     @Test

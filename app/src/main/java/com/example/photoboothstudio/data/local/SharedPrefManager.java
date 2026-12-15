@@ -75,6 +75,63 @@ public class SharedPrefManager {
         editor.apply();
     }
 
+    // --- Quản lý Cài Đặt (Settings) ---
+
+    private static final String KEY_DEFAULT_CAMERA = "key_default_camera"; // "front" or "back"
+    private static final String KEY_MIRROR_SELFIE = "key_mirror_selfie"; // boolean
+    private static final String KEY_HAPTIC_FEEDBACK = "key_haptic_feedback"; // boolean
+    private static final String KEY_DEFAULT_PRIVACY = "key_default_privacy"; // "PRIVATE" or "PUBLIC"
+    private static final String KEY_OUTPUT_QUALITY = "key_output_quality"; // int (e.g. 95)
+    private static final String KEY_APP_THEME = "key_app_theme"; // "SYSTEM", "LIGHT", "DARK"
+
+    public String getDefaultCamera() {
+        return sharedPreferences.getString(KEY_DEFAULT_CAMERA, "back");
+    }
+
+    public void setDefaultCamera(String camera) {
+        sharedPreferences.edit().putString(KEY_DEFAULT_CAMERA, camera).apply();
+    }
+
+    public boolean isMirrorSelfieEnabled() {
+        return sharedPreferences.getBoolean(KEY_MIRROR_SELFIE, true);
+    }
+
+    public void setMirrorSelfieEnabled(boolean enabled) {
+        sharedPreferences.edit().putBoolean(KEY_MIRROR_SELFIE, enabled).apply();
+    }
+
+    public boolean isHapticFeedbackEnabled() {
+        return sharedPreferences.getBoolean(KEY_HAPTIC_FEEDBACK, true);
+    }
+
+    public void setHapticFeedbackEnabled(boolean enabled) {
+        sharedPreferences.edit().putBoolean(KEY_HAPTIC_FEEDBACK, enabled).apply();
+    }
+
+    public String getDefaultPrivacy() {
+        return sharedPreferences.getString(KEY_DEFAULT_PRIVACY, "PRIVATE");
+    }
+
+    public void setDefaultPrivacy(String privacy) {
+        sharedPreferences.edit().putString(KEY_DEFAULT_PRIVACY, privacy).apply();
+    }
+
+    public int getOutputQuality() {
+        return sharedPreferences.getInt(KEY_OUTPUT_QUALITY, 95);
+    }
+
+    public void setOutputQuality(int quality) {
+        sharedPreferences.edit().putInt(KEY_OUTPUT_QUALITY, quality).apply();
+    }
+
+    public String getAppTheme() {
+        return sharedPreferences.getString(KEY_APP_THEME, "SYSTEM");
+    }
+
+    public void setAppTheme(String theme) {
+        sharedPreferences.edit().putString(KEY_APP_THEME, theme).apply();
+    }
+
     // --- Quản lý Điểm danh Hàng ngày (Daily Check-in) ---
 
     public void setLastCheckinDate(String dateStr) {

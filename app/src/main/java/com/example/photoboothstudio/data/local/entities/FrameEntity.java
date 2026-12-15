@@ -6,6 +6,9 @@ import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
+import com.example.photoboothstudio.models.PhotoWindow;
+
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -29,8 +32,18 @@ public class FrameEntity {
     @ColumnInfo(name = "targetLayout", defaultValue = "'ALL'")
     private String targetLayout = "ALL";
 
+    @ColumnInfo(name = "canvasWidth", defaultValue = "0")
+    private int canvasWidth;
+
+    @ColumnInfo(name = "canvasHeight", defaultValue = "0")
+    private int canvasHeight;
+
+    @ColumnInfo(name = "photoWindows")
+    private List<PhotoWindow> photoWindows;
+
     public FrameEntity(@NonNull String id, String name, String imageUrl,
-                       boolean isVIP, int priceInCoins, String category, @NonNull String targetLayout) {
+                       boolean isVIP, int priceInCoins, String category, @NonNull String targetLayout,
+                       int canvasWidth, int canvasHeight, List<PhotoWindow> photoWindows) {
         this.id = Objects.requireNonNull(id, "Frame ID must not be null");
         this.name = name;
         this.imageUrl = imageUrl;
@@ -38,6 +51,15 @@ public class FrameEntity {
         this.priceInCoins = priceInCoins;
         this.category = category;
         setTargetLayout(targetLayout);
+        this.canvasWidth = canvasWidth;
+        this.canvasHeight = canvasHeight;
+        this.photoWindows = photoWindows;
+    }
+
+    @Ignore
+    public FrameEntity(@NonNull String id, String name, String imageUrl,
+                       boolean isVIP, int priceInCoins, String category, @NonNull String targetLayout) {
+        this(id, name, imageUrl, isVIP, priceInCoins, category, targetLayout, 0, 0, null);
     }
 
     @Ignore
@@ -102,5 +124,29 @@ public class FrameEntity {
 
     public void setTargetLayout(@NonNull String targetLayout) {
         this.targetLayout = (targetLayout != null && !targetLayout.trim().isEmpty()) ? targetLayout.trim() : "ALL";
+    }
+
+    public int getCanvasWidth() {
+        return canvasWidth;
+    }
+
+    public void setCanvasWidth(int canvasWidth) {
+        this.canvasWidth = canvasWidth;
+    }
+
+    public int getCanvasHeight() {
+        return canvasHeight;
+    }
+
+    public void setCanvasHeight(int canvasHeight) {
+        this.canvasHeight = canvasHeight;
+    }
+
+    public List<PhotoWindow> getPhotoWindows() {
+        return photoWindows;
+    }
+
+    public void setPhotoWindows(List<PhotoWindow> photoWindows) {
+        this.photoWindows = photoWindows;
     }
 }

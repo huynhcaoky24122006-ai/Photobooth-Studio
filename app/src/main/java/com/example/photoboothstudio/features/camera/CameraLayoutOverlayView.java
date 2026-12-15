@@ -16,10 +16,15 @@ import androidx.core.content.ContextCompat;
 
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.LayoutConfig;
+import com.example.photoboothstudio.models.LayoutGeometry;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * CameraLayoutOverlayView phủ lên trên PreviewView để minh họa bố cục chụp ảnh
+ * và hỗ trợ cắt ô xem trước (transparent window cutout) chính xác theo LayoutGeometry.
+ */
 public class CameraLayoutOverlayView extends View {
 
     private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,46 +80,12 @@ public class CameraLayoutOverlayView extends View {
 
         if (layoutConfig == null) return;
 
-        int rows = Math.max(1, layoutConfig.getRows());
-        int cols = Math.max(1, layoutConfig.getColumns());
-        int count = Math.max(1, layoutConfig.getFrameCount());
-
-        // Calculate aspect ratio of total layout
-        int cellSize = 900;
-        int gap = 24;
-        int padding = 24;
-        int totalWidth = cols * cellSize + (cols + 1) * gap;
-        int totalHeight = rows * cellSize + (rows + 1) * gap;
-
-        float targetRatio = totalWidth / (float) totalHeight;
-        float viewRatio = w / (float) h;
-
-        float containerW, containerH, containerLeft, containerTop;
-        if (viewRatio > targetRatio) {
-            containerH = h * 0.70f;
-            containerW = containerH * targetRatio;
-        } else {
-            containerW = w * 0.82f;
-            containerH = containerW / targetRatio;
-        }
-
-        containerLeft = (w - containerW) / 2f;
-        containerTop = (h - containerH) / 2f - dp(24);
-
+        LayoutGeometry geometry = LayoutGeometry.forLayout(layoutConfig);
         slotRects.clear();
-        float scale = containerW / (float) totalWidth;
+        slotRects.addAll(geometry.calculateViewSlots(w, h, dp(24)));
 
-        for (int i = 0; i < count; i++) {
-            int r = i / cols;
-            int c = i % cols;
-
-            float cellLeft = containerLeft + (gap + c * (cellSize + gap)) * scale;
-            float cellTop = containerTop + (padding + r * (cellSize + gap)) * scale;
-            float cellRight = cellLeft + cellSize * scale;
-            float cellBottom = cellTop + cellSize * scale;
-
-            RectF rect = new RectF(cellLeft, cellTop, cellRight, cellBottom);
-            slotRects.add(rect);
+        for (int i = 0; i < slotRects.size(); i++) {
+            RectF rect = slotRects.get(i);
 
             // Cut out transparent hole for camera preview
             canvas.drawRoundRect(rect, dp(14), dp(14), clearPaint);
@@ -132,3 +103,4 @@ public class CameraLayoutOverlayView extends View {
         return value * getResources().getDisplayMetrics().density;
     }
 }
+

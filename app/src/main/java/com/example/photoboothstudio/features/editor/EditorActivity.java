@@ -447,34 +447,22 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
 
-        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay) cho cả 1x1, 2x2 và Strip 3!
-        int rows = layoutConfig != null ? Math.max(1, layoutConfig.getRows()) : 1;
-        int cols = layoutConfig != null ? Math.max(1, layoutConfig.getColumns()) : 1;
-        int frameCount = layoutConfig != null ? Math.max(1, layoutConfig.getFrameCount()) : 1;
+        // Nếu là khung dùng chung "ALL": phủ từng ô nhỏ (Per-Cell Overlay) theo LayoutGeometry
+        com.example.photoboothstudio.models.LayoutGeometry geometry =
+                com.example.photoboothstudio.models.LayoutGeometry.forLayout(layoutConfig);
+        List<RectF> cellRects = geometry.getCellRects();
 
-        if (rows == 1 && cols == 1) {
+        if (cellRects.size() <= 1) {
             ivFrame.setImageBitmap(frameBitmap);
             ivFrame.setVisibility(View.VISIBLE);
             return;
         }
 
-        int cellSize = 900;
-        int gap = 24;
-        int padding = 24;
-
         Bitmap composite = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(composite);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        RectF cellRect = new RectF();
 
-        for (int i = 0; i < frameCount; i++) {
-            int row = i / cols;
-            int col = i % cols;
-
-            int left = gap + col * (cellSize + gap);
-            int top = padding + row * (cellSize + gap);
-
-            cellRect.set(left, top, left + cellSize, top + cellSize);
+        for (RectF cellRect : cellRects) {
             canvas.drawBitmap(frameBitmap, null, cellRect, paint);
         }
 
