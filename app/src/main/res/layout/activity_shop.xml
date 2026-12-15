@@ -270,7 +270,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Kho Ảnh"
+                android:text="Thư viện"
                 android:textColor="#A87B75"
                 android:textSize="11sp" />
 

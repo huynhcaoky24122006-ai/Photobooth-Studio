@@ -152,7 +152,7 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
 
     private void loadPhotos() {
         if (!FirebaseAuthHelper.getInstance().isSignedIn()) {
-            showMessage("Vui lòng đăng nhập để xem Kho Ảnh.");
+            showMessage("Vui lòng đăng nhập để xem Thư viện.");
             return;
         }
 

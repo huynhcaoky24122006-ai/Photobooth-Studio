@@ -19,7 +19,6 @@ import androidx.fragment.app.Fragment;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
-import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.remote.FeaturedService;
@@ -45,7 +44,7 @@ public class ProfileFragment extends Fragment {
     private ImageView imgAvatar;
     private TextView tvUserName, tvUserEmail, tvUserRole, tvCoinBalance;
     private TextView tvStatPhotos, tvStatFrames, tvStatStickers;
-    private LinearLayout btnDailyCheckin, btnLogout, btnNavInventory, btnNavSettings;
+    private LinearLayout btnDailyCheckin, btnLogout, btnNavSettings;
 
     private AuthRepository authRepository;
     private PhotoRepository photoRepository;
@@ -187,7 +186,6 @@ public class ProfileFragment extends Fragment {
 
         btnDailyCheckin = view.findViewById(R.id.btnDailyCheckin);
         btnLogout = view.findViewById(R.id.btnLogout);
-        btnNavInventory = view.findViewById(R.id.btnNavInventory);
         btnNavSettings = view.findViewById(R.id.btnNavSettings);
 
         // Nạp trước dữ liệu từ Cache SharedPreferences để UI không bị trống
@@ -207,14 +205,6 @@ public class ProfileFragment extends Fragment {
         });
 
         btnLogout.setOnClickListener(v -> showLogoutConfirmationDialog());
-
-        btnNavInventory.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).switchTab(MainActivity.TAB_GALLERY);
-            } else {
-                startActivity(new Intent(requireContext(), GalleryActivity.class));
-            }
-        });
 
         btnNavSettings.setOnClickListener(v -> {
             startActivity(new Intent(requireContext(), SettingsActivity.class));
