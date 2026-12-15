@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.models.User;
+import com.google.firebase.firestore.ListenerRegistration;
 
 public class CoinManager {
     private static volatile CoinManager instance;
@@ -25,6 +26,11 @@ public class CoinManager {
     public void getUser(@NonNull String uid,
                         @NonNull FirestoreHelper.FirestoreCallback<User> callback) {
         firestoreHelper.getUser(uid, callback);
+    }
+
+    public ListenerRegistration observeUser(@NonNull String uid,
+                                             @NonNull FirestoreHelper.FirestoreCallback<User> callback) {
+        return firestoreHelper.listenUser(uid, callback);
     }
 
     public void buyFrame(@NonNull String uid, @NonNull String frameId,
