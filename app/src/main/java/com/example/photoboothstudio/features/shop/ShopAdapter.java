@@ -15,6 +15,7 @@ import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
@@ -126,11 +127,14 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                     .placeholder(R.drawable.ic_frame_none)
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
-            boolean owned = unlockedFrames.contains(frame.getId());
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
+                    frame.getId(), frame.isVIP(), unlockedFrames);
+            boolean owned = status == ResourceStatusHelper.Status.OWNED;
             holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
-            holder.tvOwnedBadge.setVisibility(owned ? View.VISIBLE : View.GONE);
+            holder.tvOwnedBadge.setVisibility(View.VISIBLE);
+            holder.tvOwnedBadge.setText(status.getLabel());
             holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua ngay");
+            holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                     owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
                             : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
@@ -151,11 +155,14 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                     .placeholder(R.drawable.ic_frame_none)
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
-            boolean owned = unlockedStickers.contains(sticker.getId());
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
+                    sticker.getId(), sticker.isVIP(), unlockedStickers);
+            boolean owned = status == ResourceStatusHelper.Status.OWNED;
             holder.tvVipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
-            holder.tvOwnedBadge.setVisibility(owned ? View.VISIBLE : View.GONE);
+            holder.tvOwnedBadge.setVisibility(View.VISIBLE);
+            holder.tvOwnedBadge.setText(status.getLabel());
             holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? "Đã sở hữu" : "Mua ngay");
+            holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
                     owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
                             : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));

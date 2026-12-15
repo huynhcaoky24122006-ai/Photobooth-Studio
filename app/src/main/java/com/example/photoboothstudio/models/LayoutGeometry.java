@@ -175,4 +175,40 @@ public class LayoutGeometry implements Serializable {
 
         return result;
     }
+
+    /**
+     * Tính toán vị trí các ô cell vừa khít trong vùng Stage của CameraActivity,
+     * giữ nguyên tỷ lệ chuẩn của LayoutGeometry mà không cần offset thủ công.
+     */
+    public List<RectF> calculateStageSlots(int stageWidth, int stageHeight) {
+        List<RectF> result = new ArrayList<>();
+        if (stageWidth <= 0 || stageHeight <= 0) return result;
+
+        float targetRatio = getAspectRatio();
+        float stageRatio = stageWidth / (float) stageHeight;
+        float fillFraction = 0.92f;
+
+        float containerW, containerH;
+        if (stageRatio > targetRatio) {
+            containerH = stageHeight * fillFraction;
+            containerW = containerH * targetRatio;
+        } else {
+            containerW = stageWidth * fillFraction;
+            containerH = containerW / targetRatio;
+        }
+
+        float containerLeft = (stageWidth - containerW) / 2f;
+        float containerTop = (stageHeight - containerH) / 2f;
+        float scale = containerW / (float) canvasWidth;
+
+        for (RectF base : cellRects) {
+            float left = containerLeft + base.left * scale;
+            float top = containerTop + base.top * scale;
+            float right = containerLeft + base.right * scale;
+            float bottom = containerTop + base.bottom * scale;
+            result.add(new RectF(left, top, right, bottom));
+        }
+
+        return result;
+    }
 }

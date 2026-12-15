@@ -71,7 +71,11 @@ public class SharedPrefManager {
 
     public void clearSession() {
         SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.clear();
+        editor.remove(KEY_USER_ID);
+        editor.remove(KEY_USER_EMAIL);
+        editor.remove(KEY_USER_NAME);
+        editor.remove(KEY_USER_ROLE);
+        editor.remove(KEY_IS_LOGGED_IN);
         editor.apply();
     }
 

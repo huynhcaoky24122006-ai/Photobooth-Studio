@@ -307,14 +307,30 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
     @Override
     public void onUseFrame(@NonNull Frame frame) {
         if (!isAdded()) return;
+        List<String> owned = currentUser != null && currentUser.getUnlockedFrameIds() != null
+                ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+        if (!com.example.photoboothstudio.utils.ResourceStatusHelper.canUse(
+                frame.getId(), frame.isVIP(), frame.getPriceInCoins(), owned, currentUser)) {
+            Toast.makeText(requireContext(), "Bạn chưa sở hữu Frame này.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent intent = new Intent(requireContext(), CameraActivity.class);
+        intent.putExtra(CameraActivity.EXTRA_SELECTED_FRAME_ID, frame.getId());
         startActivity(intent);
     }
 
     @Override
     public void onUseSticker(@NonNull Sticker sticker) {
         if (!isAdded()) return;
+        List<String> owned = currentUser != null && currentUser.getUnlockedStickerIds() != null
+                ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+        if (!com.example.photoboothstudio.utils.ResourceStatusHelper.canUse(
+                sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), owned, currentUser)) {
+            Toast.makeText(requireContext(), "Bạn chưa sở hữu Sticker này.", Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent intent = new Intent(requireContext(), CameraActivity.class);
+        intent.putExtra(CameraActivity.EXTRA_SELECTED_STICKER_ID, sticker.getId());
         startActivity(intent);
     }
 

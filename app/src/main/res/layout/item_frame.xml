@@ -2,40 +2,41 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cardFrame"
-    android:layout_width="110dp"
-    android:layout_height="match_parent"
-    android:layout_marginEnd="12dp"
+    android:layout_width="124dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="10dp"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="@color/card_bg_solid"
-    app:cardCornerRadius="18dp"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/card_stroke_subtle"
     app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="8dp">
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="72dp">
+            android:layout_height="76dp">
 
             <ImageView
                 android:id="@+id/imgFrame"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:contentDescription="Khung ảnh" />
+                android:contentDescription="Khung ảnh"
+                android:scaleType="fitCenter" />
 
             <TextView
                 android:id="@+id/tvVipBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|start"
-                android:layout_margin="6dp"
+                android:layout_margin="4dp"
                 android:background="@drawable/bg_badge_role"
                 android:paddingStart="6dp"
                 android:paddingTop="2dp"
@@ -52,7 +53,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_gravity="top|end"
-                android:layout_margin="6dp"
+                android:layout_margin="4dp"
                 android:src="@android:drawable/ic_lock_lock"
                 app:tint="@color/deep_teal"
                 android:visibility="gone" />
@@ -64,11 +65,24 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:ellipsize="end"
-            android:maxLines="1"
             android:gravity="center"
+            android:maxLines="2"
+            android:minLines="2"
             android:textColor="@color/text_black"
             android:textSize="12sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStatusBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/deep_teal"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
     </LinearLayout>
 
