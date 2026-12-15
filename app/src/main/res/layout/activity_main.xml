@@ -4,7 +4,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream">
+    android:background="?android:attr/colorBackground">
 
     <!-- Fragment Container -->
     <FrameLayout
@@ -20,7 +20,7 @@
         android:layout_height="wrap_content"
         android:minHeight="56dp"
         android:layout_alignParentBottom="true"
-        android:background="#FFFFFF"
+        android:background="?attr/colorSurface"
         android:elevation="8dp"
         android:orientation="horizontal">
 

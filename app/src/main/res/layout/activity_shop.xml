@@ -4,7 +4,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream">
+    android:background="?android:attr/colorBackground">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,7 +15,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="60dp"
-            android:background="@color/white"
+            android:background="?attr/colorSurface"
             android:elevation="2dp"
             android:gravity="center_vertical"
             android:paddingStart="8dp"
@@ -28,7 +28,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Quay lại"
                 android:src="@drawable/ic_arrow_back"
-                app:tint="@color/deep_teal" />
+                app:tint="?attr/colorOnSurface" />
 
             <TextView
                 android:layout_width="0dp"
@@ -36,7 +36,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="Cửa hàng"
-                android:textColor="@color/deep_teal"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -51,7 +51,7 @@
             android:layout_marginStart="16dp"
             android:layout_marginTop="14dp"
             android:layout_marginEnd="16dp"
-            app:cardBackgroundColor="@color/deep_teal"
+            app:cardBackgroundColor="?attr/colorPrimary"
             app:cardCornerRadius="18dp"
             app:cardElevation="1dp"
             app:strokeColor="@color/deep_teal_light"
@@ -188,7 +188,7 @@
         android:layout_height="wrap_content"
         android:minHeight="56dp"
         android:layout_alignParentBottom="true"
-        android:background="#FFFFFF"
+        android:background="?attr/colorSurface"
         android:elevation="8dp"
         android:orientation="horizontal">
 

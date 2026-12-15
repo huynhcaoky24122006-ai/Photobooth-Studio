@@ -13,7 +13,6 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -21,6 +20,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.repository.PhotoRepository;
 import com.example.photoboothstudio.features.camera.CameraActivity;
@@ -35,7 +35,7 @@ import java.util.List;
  * Luồng tải: hiện ngay ảnh từ cache Room (mở nhanh, dùng được khi mất mạng),
  * đồng thời đồng bộ từ Firestore rồi cập nhật lại danh sách.
  */
-public class GalleryActivity extends AppCompatActivity {
+public class GalleryActivity extends BaseActivity {
 
     private static final int SPAN_COUNT = 3;
 

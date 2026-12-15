@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.repository.AuthRepository;
 import com.example.photoboothstudio.features.admin.DashboardActivity;
@@ -24,7 +25,7 @@ import com.google.android.material.button.MaterialButton;
  * WelcomeActivity là màn hình khởi đầu ứng dụng.
  * Tự động kiểm tra khôi phục phiên đăng nhập (Firebase Auth + Room Cache).
  */
-public class WelcomeActivity extends AppCompatActivity {
+public class WelcomeActivity extends BaseActivity {
 
     private MaterialButton btnMember, btnGuest;
     private TextView tvAdminLogin;

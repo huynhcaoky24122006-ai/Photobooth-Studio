@@ -22,7 +22,9 @@ import com.google.android.material.textfield.TextInputEditText;
  * RegisterActivity quản lý đăng ký tài khoản Member mới lên Firebase Auth & Firestore.
  * Sau khi đăng ký thành công, tự động đăng xuất và quay về màn hình Đăng nhập (MemberLoginActivity).
  */
-public class RegisterActivity extends AppCompatActivity {
+import com.example.photoboothstudio.base.BaseActivity;
+
+public class RegisterActivity extends BaseActivity {
 
     private MaterialButton btnBack, btnRegister;
     private TextInputEditText etName, etEmail, etPassword, etConfirmPassword;

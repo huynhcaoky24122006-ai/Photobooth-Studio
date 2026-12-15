@@ -35,7 +35,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class FeaturedActivity extends AppCompatActivity {
+import com.example.photoboothstudio.base.BaseActivity;
+
+public class FeaturedActivity extends BaseActivity {
     public static final String EXTRA_PICK_PHOTO = "pick_featured_photo";
 
     private TextView status;

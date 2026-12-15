@@ -43,7 +43,9 @@ import java.util.Locale;
  * PhotoDetailActivity - xem ảnh lớn trong Kho Ảnh, tải về máy, xóa và đổi quyền riêng tư.
  * Nhận Photo qua Intent (EXTRA_PHOTO); mọi thao tác dữ liệu đi qua PhotoRepository.
  */
-public class PhotoDetailActivity extends AppCompatActivity {
+import com.example.photoboothstudio.base.BaseActivity;
+
+public class PhotoDetailActivity extends BaseActivity {
 
     public static final String EXTRA_PHOTO = "extra_photo";
 

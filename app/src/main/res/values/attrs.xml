@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Custom Theme Attributes cho Photobooth Studio Personalization System -->
+    <attr name="colorAccent" format="color" />
+    <attr name="colorOnAccent" format="color" />
+    <attr name="colorAccentContainer" format="color" />
+    <attr name="colorOnAccentContainer" format="color" />
+
+    <attr name="colorCardBackground" format="color" />
+    <attr name="colorDialogBackground" format="color" />
+    <attr name="colorInputBackground" format="color" />
+    <attr name="colorDivider" format="color" />
+
+    <attr name="colorVipGold" format="color" />
+</resources>

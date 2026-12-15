@@ -64,7 +64,9 @@ import java.util.List;
  * kéo/xoay/phóng to sticker và áp dụng bộ lọc màu.
  * Hỗ trợ phủ Frame từng ô ảnh (per-cell overlay) cho "ALL" và trùm toàn canvas cho Frame riêng.
  */
-public class EditorActivity extends AppCompatActivity {
+import com.example.photoboothstudio.base.BaseActivity;
+
+public class EditorActivity extends BaseActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
     public static final String EXTRA_LAYOUT_CONFIG = "extra_layout_config";

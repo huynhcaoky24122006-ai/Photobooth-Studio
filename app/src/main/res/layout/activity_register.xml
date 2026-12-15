@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream"
+    android:background="?android:attr/colorBackground"
     android:fillViewport="true">
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -39,7 +39,7 @@
             android:contentDescription="@string/cd_back_button"
             app:backgroundTint="#15245A68"
             app:icon="@drawable/ic_arrow_back"
-            app:iconTint="#245A68"
+            app:iconTint="?attr/colorPrimary"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -63,7 +63,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="@string/register_title"
-            android:textColor="#245A68"
+            android:textColor="?attr/colorPrimary"
             android:textSize="20sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
@@ -76,7 +76,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/register_subtitle"
-            android:textColor="#5B8287"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="13sp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -88,12 +88,12 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/card_bg_ivory_translucent"
+            app:cardBackgroundColor="?attr/colorCardBackground"
             app:cardCornerRadius="20dp"
             app:cardElevation="6dp"
             app:cardPreventCornerOverlap="false"
             app:cardUseCompatPadding="false"
-            app:strokeColor="@color/card_stroke_ivory"
+            app:strokeColor="?attr/colorDivider"
             app:strokeWidth="1.5dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -218,7 +218,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold"
-                    app:backgroundTint="#245A68"
+                    app:backgroundTint="?attr/colorPrimary"
                     app:cornerRadius="24dp" />
 
             </LinearLayout>

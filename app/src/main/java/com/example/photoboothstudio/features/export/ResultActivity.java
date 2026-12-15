@@ -17,13 +17,13 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.photoboothstudio.MainActivity;
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.repository.PhotoRepository;
@@ -42,7 +42,7 @@ import com.google.android.material.button.MaterialButton;
  * Với Member: bấm "Lưu ảnh" còn tải ảnh lên Kho Ảnh (Firebase) qua PhotoRepository.
  * Với Guest: tự gửi ảnh lên server để tạo mã QR tải ảnh có token và hết hạn sau ít phút.
  */
-public class ResultActivity extends AppCompatActivity {
+public class ResultActivity extends BaseActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
 

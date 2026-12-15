@@ -13,7 +13,6 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -21,6 +20,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.data.repository.ResourceRepository;
@@ -37,7 +37,7 @@ import com.google.android.material.chip.Chip;
 import java.util.ArrayList;
 import java.util.List;
 
-public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.PurchaseListener {
+public class FrameShopActivity extends BaseActivity implements ShopAdapter.PurchaseListener {
     private TextView tvCoins, tvMessage;
     private ProgressBar progressLoading;
     private RecyclerView rvShop;

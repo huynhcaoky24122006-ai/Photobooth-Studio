@@ -35,7 +35,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-public class DailyCheckinActivity extends AppCompatActivity {
+import com.example.photoboothstudio.base.BaseActivity;
+
+public class DailyCheckinActivity extends BaseActivity {
     private ProgressBar progressLoading;
     private TextView tvStatus;
     private TextView tvTodayReward;

@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.base.BaseActivity;
 import com.example.photoboothstudio.data.repository.AuthRepository;
 import com.example.photoboothstudio.features.auth.WelcomeActivity;
 import com.example.photoboothstudio.utils.RoleManager;
@@ -30,7 +31,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.ListenerRegistration;
 
-public abstract class AdminActivity extends AppCompatActivity {
+public abstract class AdminActivity extends BaseActivity {
     protected static final int PAGE = 0xFFF8F5ED;
     protected static final int INK = 0xFF1D3B44;
     protected static final int MUTED = 0xFF52676A;
