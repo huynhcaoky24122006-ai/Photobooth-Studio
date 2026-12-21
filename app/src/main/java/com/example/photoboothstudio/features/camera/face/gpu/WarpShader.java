@@ -8,7 +8,7 @@ package com.example.photoboothstudio.features.camera.face.gpu;
 final class WarpShader {
 
     /**
-     * 3 faces × 3 regions (Big Eyes & Big Mouth). Uniform use: 9 vec4 + 9 vec3 + mat4 + 3 ≈ 25
+     * 3 faces × 3 regions (Big Eyes & Big Mouth, Funny Face). Uniform use: 9 vec4 + 9 vec4 + mat4 + 3 ≈ 25
      * vectors, below the 256+ fragment uniform vectors of current mobile GPUs (Adreno 730: 256+).
      */
     static final int MAX_REGIONS = 9;
@@ -35,8 +35,8 @@ final class WarpShader {
                     + "uniform int uCount;\n"
                     // center.xy, radius.xy (output pixels)
                     + "uniform vec4 uGeom[" + MAX_REGIONS + "];\n"
-                    // cos(angle), sin(angle), strength
-                    + "uniform vec3 uParam[" + MAX_REGIONS + "];\n"
+                    // cos(angle), sin(angle), strengthX, strengthY
+                    + "uniform vec4 uParam[" + MAX_REGIONS + "];\n"
                     + "varying vec2 vUv;\n"
                     + "void main() {\n"
                     // Output pixel position, y down (row 0 = top of the output image).
@@ -46,12 +46,15 @@ final class WarpShader {
                     + "    if (i < uCount) {\n"
                     + "      vec2 c = uGeom[i].xy;\n"
                     + "      vec2 d = p - c;\n"
-                    + "      vec3 q = uParam[i];\n"
-                    + "      vec2 l = vec2(d.x * q.x + d.y * q.y, -d.x * q.y + d.y * q.x) / uGeom[i].zw;\n"
+                    + "      vec4 q = uParam[i];\n"
+                    // offset in the ellipse's own axes
+                    + "      vec2 lu = vec2(d.x * q.x + d.y * q.y, -d.x * q.y + d.y * q.x);\n"
+                    + "      vec2 l = lu / uGeom[i].zw;\n"
                     + "      float t2 = dot(l, l);\n"
                     + "      if (t2 < 1.0) {\n"
                     + "        float k = 1.0 - t2;\n"
-                    + "        src = c + d * (1.0 - q.z * k * k);\n"
+                    + "        vec2 w = lu * (1.0 - q.zw * (k * k));\n"
+                    + "        src = c + vec2(w.x * q.x - w.y * q.y, w.x * q.y + w.y * q.x);\n"
                     + "      }\n"
                     + "    }\n"
                     + "  }\n"

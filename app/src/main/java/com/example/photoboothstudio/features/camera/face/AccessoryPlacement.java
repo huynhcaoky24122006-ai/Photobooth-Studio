@@ -31,22 +31,80 @@ public final class AccessoryPlacement {
     static final Spec CAT_EARS = new Spec(0.5f, 0.96f, 1.30f);
     // Frog hat: anchor at the bottom centre of the hat brim.
     static final Spec FROG_HAT = new Spec(0.5f, 0.97f, 1.22f);
+    // Pig ears (reference image 3): two ears whose bases sit on the top corners of the head.
+    // The pair spans ~1.85 face widths, as the ears stick out beyond the head in the reference.
+    static final Spec PIG_EARS = new Spec(0.5f, 0.95f, 1.85f);
+    // Pig snout: anchor on the nose tip; ~half a face wide, covering nose and nostrils.
+    static final Spec PIG_SNOUT = new Spec(0.5f, 0.42f, 0.50f);
+
+    /**
+     * One piece of artwork placed on the face. Single-artwork effects have one part with the same
+     * name; the pig effect has two parts (ears and snout) placed from different landmarks.
+     */
+    public enum Part { GLASSES, CAT_EARS, FROG_HAT, PIG_EARS, PIG_SNOUT }
+
+    private static final Part[] NO_PARTS = {};
+    private static final Part[] GLASSES_PARTS = {Part.GLASSES};
+    private static final Part[] CAT_EARS_PARTS = {Part.CAT_EARS};
+    private static final Part[] FROG_HAT_PARTS = {Part.FROG_HAT};
+    private static final Part[] PIG_PARTS = {Part.PIG_EARS, Part.PIG_SNOUT};
 
     /** Fraction of face height above landmark 10 (top of forehead) where head-wear sits. */
     static final float CAT_EARS_LIFT = 0.10f;
     static final float FROG_HAT_LIFT = 0.06f;
+    /** Pig ears sit on the hair at the top corners of the head. */
+    static final float PIG_EARS_LIFT = 0.04f;
+    /** Pig snout centre: moved from the nose tip towards the upper lip by this fraction of the gap. */
+    static final float PIG_SNOUT_DROP = 0.15f;
 
     private AccessoryPlacement() {
     }
 
-    public static Spec specFor(FaceEffect effect) {
+    /**
+     * Artwork parts drawn for an effect, in drawing order. Empty for non-accessory effects and for
+     * {@link FaceEffect#ROBOT_CAT}, which is drawn procedurally from the face contours.
+     */
+    public static Part[] partsFor(FaceEffect effect) {
+        if (effect == null) {
+            return NO_PARTS;
+        }
         switch (effect) {
+            case GLASSES:
+                return GLASSES_PARTS.clone();
+            case CAT_EARS:
+                return CAT_EARS_PARTS.clone();
+            case FROG_HAT:
+                return FROG_HAT_PARTS.clone();
+            case PIG:
+                return PIG_PARTS.clone();
+            default:
+                return NO_PARTS;
+        }
+    }
+
+    /** The only part of a single-artwork effect, or null (non-accessory or multi-part effect). */
+    static Part singlePart(FaceEffect effect) {
+        Part[] parts = partsFor(effect);
+        return parts.length == 1 ? parts[0] : null;
+    }
+
+    public static Spec specFor(FaceEffect effect) {
+        Part part = singlePart(effect);
+        return part == null ? null : specFor(part);
+    }
+
+    public static Spec specFor(Part part) {
+        switch (part) {
             case GLASSES:
                 return GLASSES;
             case CAT_EARS:
                 return CAT_EARS;
             case FROG_HAT:
                 return FROG_HAT;
+            case PIG_EARS:
+                return PIG_EARS;
+            case PIG_SNOUT:
+                return PIG_SNOUT;
             default:
                 return null;
         }
@@ -54,27 +112,48 @@ public final class AccessoryPlacement {
 
     /** Anchor point on the face in target space: {x, y}. */
     public static float[] faceAnchor(FaceEffect effect, FaceGeometry g) {
-        switch (effect) {
+        Part part = singlePart(effect);
+        if (part == null) {
+            throw new IllegalArgumentException("not a single-artwork accessory: " + effect);
+        }
+        return faceAnchor(part, g);
+    }
+
+    public static float[] faceAnchor(Part part, FaceGeometry g) {
+        switch (part) {
             case GLASSES:
                 return new float[]{(g.leftEyeX + g.rightEyeX) * 0.5f, (g.leftEyeY + g.rightEyeY) * 0.5f};
             case CAT_EARS:
-                return new float[]{g.foreheadX + g.upX * g.faceHeight * CAT_EARS_LIFT,
-                        g.foreheadY + g.upY * g.faceHeight * CAT_EARS_LIFT};
+                return lifted(g, CAT_EARS_LIFT);
             case FROG_HAT:
-                return new float[]{g.foreheadX + g.upX * g.faceHeight * FROG_HAT_LIFT,
-                        g.foreheadY + g.upY * g.faceHeight * FROG_HAT_LIFT};
+                return lifted(g, FROG_HAT_LIFT);
+            case PIG_EARS:
+                return lifted(g, PIG_EARS_LIFT);
+            case PIG_SNOUT:
+                return new float[]{g.noseTipX + (g.upperLipX - g.noseTipX) * PIG_SNOUT_DROP,
+                        g.noseTipY + (g.upperLipY - g.noseTipY) * PIG_SNOUT_DROP};
             default:
-                throw new IllegalArgumentException("not an accessory: " + effect);
+                throw new IllegalArgumentException("unknown part: " + part);
         }
+    }
+
+    private static float[] lifted(FaceGeometry g, float lift) {
+        return new float[]{g.foreheadX + g.upX * g.faceHeight * lift,
+                g.foreheadY + g.upY * g.faceHeight * lift};
     }
 
     /** Width of the artwork in target space. */
     public static float targetWidth(FaceEffect effect, FaceGeometry g) {
-        Spec spec = specFor(effect);
-        if (spec == null) {
-            throw new IllegalArgumentException("not an accessory: " + effect);
+        Part part = singlePart(effect);
+        if (part == null) {
+            throw new IllegalArgumentException("not a single-artwork accessory: " + effect);
         }
-        if (effect == FaceEffect.GLASSES) {
+        return targetWidth(part, g);
+    }
+
+    public static float targetWidth(Part part, FaceGeometry g) {
+        Spec spec = specFor(part);
+        if (part == Part.GLASSES) {
             float outer = (float) Math.hypot(g.outerRightX - g.outerLeftX, g.outerRightY - g.outerLeftY);
             return outer * spec.widthFactor;
         }
@@ -83,15 +162,20 @@ public final class AccessoryPlacement {
 
     /**
      * Transform from artwork pixels (0..assetW, 0..assetH) to target space, or {@code null} for a
-     * non-accessory effect / invalid artwork size.
+     * non-accessory / multi-part effect or an invalid artwork size.
      */
     public static Mat3 assetToTarget(FaceEffect effect, FaceGeometry g, float assetW, float assetH) {
-        Spec spec = specFor(effect);
-        if (spec == null || g == null || assetW <= 0 || assetH <= 0) {
+        Part part = singlePart(effect);
+        return part == null ? null : assetToTarget(part, g, assetW, assetH);
+    }
+
+    public static Mat3 assetToTarget(Part part, FaceGeometry g, float assetW, float assetH) {
+        if (part == null || g == null || !(assetW > 0) || !(assetH > 0)) {
             return null;
         }
-        float[] anchor = faceAnchor(effect, g);
-        float scale = targetWidth(effect, g) / assetW;
+        Spec spec = specFor(part);
+        float[] anchor = faceAnchor(part, g);
+        float scale = targetWidth(part, g) / assetW;
         return Mat3.translate(-spec.anchorX * assetW, -spec.anchorY * assetH)
                 .then(Mat3.scale(scale, scale))
                 .then(Mat3.rotate((float) Math.toDegrees(g.rollRadians)))

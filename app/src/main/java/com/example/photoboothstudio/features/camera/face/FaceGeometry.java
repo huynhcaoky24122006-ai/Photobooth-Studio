@@ -29,10 +29,19 @@ public final class FaceGeometry {
     public final float foreheadX, foreheadY;
     public final float chinX, chinY;
     public final float noseBridgeX, noseBridgeY;
+    public final float noseTipX, noseTipY;
     public final float mouthCenterX, mouthCenterY;
     public final float mouthWidth;
     /** Distance between outer upper and lower lip edges. */
     public final float mouthHeight;
+    /** Upper-lip top and mouth corners (target space; corners ordered left → right). */
+    public final float upperLipX, upperLipY;
+    public final float mouthLeftX, mouthLeftY, mouthRightX, mouthRightY;
+    /**
+     * The landmarks this geometry was computed from, in the same target space. Used by effects
+     * that follow contours (face oval, eye outlines); never modified.
+     */
+    public final FaceMesh mesh;
 
     private FaceGeometry(Builder b) {
         leftEyeX = b.leftEyeX;
@@ -61,6 +70,15 @@ public final class FaceGeometry {
         chinY = b.chinY;
         noseBridgeX = b.noseBridgeX;
         noseBridgeY = b.noseBridgeY;
+        noseTipX = b.noseTipX;
+        noseTipY = b.noseTipY;
+        upperLipX = b.upperLipX;
+        upperLipY = b.upperLipY;
+        mouthLeftX = b.mouthLeftX;
+        mouthLeftY = b.mouthLeftY;
+        mouthRightX = b.mouthRightX;
+        mouthRightY = b.mouthRightY;
+        mesh = b.mesh;
         mouthCenterX = b.mouthX;
         mouthCenterY = b.mouthY;
         mouthWidth = b.mouthWidth;
@@ -133,6 +151,19 @@ public final class FaceGeometry {
         g.chinY = chinY;
         g.noseBridgeX = mesh.x(NOSE_BRIDGE);
         g.noseBridgeY = mesh.y(NOSE_BRIDGE);
+        g.noseTipX = mesh.x(NOSE_TIP);
+        g.noseTipY = mesh.y(NOSE_TIP);
+        g.upperLipX = mesh.x(UPPER_LIP_TOP);
+        g.upperLipY = mesh.y(UPPER_LIP_TOP);
+        boolean cornerAIsLeft = (mesh.x(MOUTH_CORNER_B) - mesh.x(MOUTH_CORNER_A)) * g.rightX
+                + (mesh.y(MOUTH_CORNER_B) - mesh.y(MOUTH_CORNER_A)) * g.rightY >= 0f;
+        int cl = cornerAIsLeft ? MOUTH_CORNER_A : MOUTH_CORNER_B;
+        int cr = cornerAIsLeft ? MOUTH_CORNER_B : MOUTH_CORNER_A;
+        g.mouthLeftX = mesh.x(cl);
+        g.mouthLeftY = mesh.y(cl);
+        g.mouthRightX = mesh.x(cr);
+        g.mouthRightY = mesh.y(cr);
+        g.mesh = mesh;
 
         float sx = 0f;
         float sy = 0f;
@@ -164,7 +195,9 @@ public final class FaceGeometry {
         float outerLeftX, outerLeftY, outerRightX, outerRightY;
         float rightX, rightY, upX, upY, roll;
         float interocular, faceWidth, faceHeight;
-        float foreheadX, foreheadY, chinX, chinY, noseBridgeX, noseBridgeY;
+        float foreheadX, foreheadY, chinX, chinY, noseBridgeX, noseBridgeY, noseTipX, noseTipY;
+        float upperLipX, upperLipY, mouthLeftX, mouthLeftY, mouthRightX, mouthRightY;
+        FaceMesh mesh;
         float mouthX, mouthY, mouthWidth, mouthHeight;
     }
 }

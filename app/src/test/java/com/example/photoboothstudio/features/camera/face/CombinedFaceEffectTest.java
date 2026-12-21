@@ -40,7 +40,8 @@ public class CombinedFaceEffectTest {
         List<FaceEffect> all = Arrays.asList(FaceEffect.values());
         assertTrue(all.contains(FaceEffect.BIG_EYES));
         assertTrue(all.contains(FaceEffect.BIG_MOUTH));
-        assertEquals(7, all.size());
+        // NONE, 3 original accessories, PIG, ROBOT_CAT, BIG_EYES, BIG_MOUTH, BIG_EYES_MOUTH, FUNNY_FACE
+        assertEquals(10, all.size());
     }
 
     // ---------------- Regions ----------------
@@ -295,7 +296,9 @@ public class CombinedFaceEffectTest {
                 1_000_000_000L, 0);
         assertEquals(3, plan.count);
         List<WarpRegion> rs = combined(g);
-        assertTrue(WarpShaderAccess.fragmentSource().contains("src = c + d * (1.0 - q.z * k * k);"));
+        assertTrue(WarpShaderAccess.fragmentSource().contains("vec2 w = lu * (1.0 - q.zw * (k * k));"));
+        assertTrue(WarpShaderAccess.fragmentSource().contains(
+                "src = c + vec2(w.x * q.x - w.y * q.y, w.x * q.y + w.y * q.x);"));
         for (int y = 0; y < 500; y += 3) {
             for (int x = 0; x < 600; x += 3) {
                 float[] gpu = shaderSource(plan, x, y);
@@ -312,20 +315,26 @@ public class CombinedFaceEffectTest {
         }
     }
 
-    private static float[] shaderSource(LiveWarpPlanner.Plan plan, float px, float py) {
+    /** Line-by-line Java transcription of WarpShader.FRAGMENT's region loop (PARAM_STRIDE = 4). */
+    static float[] shaderSource(LiveWarpPlanner.Plan plan, float px, float py) {
         float sx = px, sy = py;
+        int st = LiveWarpPlanner.PARAM_STRIDE;
         for (int i = 0; i < plan.count; i++) {
             float cx = plan.geom[i * 4], cy = plan.geom[i * 4 + 1];
             float rx = plan.geom[i * 4 + 2], ry = plan.geom[i * 4 + 3];
-            float qc = plan.param[i * 3], qs = plan.param[i * 3 + 1], qz = plan.param[i * 3 + 2];
+            float qx = plan.param[i * st], qy = plan.param[i * st + 1];
+            float qz = plan.param[i * st + 2], qw = plan.param[i * st + 3];
             float dx = px - cx, dy = py - cy;
-            float lx = (dx * qc + dy * qs) / rx;
-            float ly = (-dx * qs + dy * qc) / ry;
+            float lux = dx * qx + dy * qy;
+            float luy = -dx * qy + dy * qx;
+            float lx = lux / rx, ly = luy / ry;
             float t2 = lx * lx + ly * ly;
             if (t2 < 1f) {
                 float k = 1f - t2;
-                sx = cx + dx * (1f - qz * k * k);
-                sy = cy + dy * (1f - qz * k * k);
+                float wx = lux * (1f - qz * (k * k));
+                float wy = luy * (1f - qw * (k * k));
+                sx = cx + (wx * qx - wy * qy);
+                sy = cy + (wx * qy + wy * qx);
             }
         }
         return new float[]{sx, sy};

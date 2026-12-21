@@ -243,12 +243,30 @@ public class FaceLandmarkerRealModelInstrumentedTest {
                 assertEquals(photo.getHeight(), r.bitmap.getHeight());
                 assertTrue(effect + " changed nothing", countDiff(photo, r.bitmap) > 500);
                 Log.i(TAG, effect + " applied in " + r.durationMs + " ms");
+                saveForInspection(r.bitmap, effect.name());
                 r.bitmap.recycle();
             }
             assertFalse(photo.isRecycled());
             assertEquals("original photo modified", before, photo.getPixel(400, 200));
         } finally {
             processor.release();
+        }
+    }
+
+    /**
+     * Best effort: writes the result to the app's cache ({@code cache/fx_test/<EFFECT>.jpg}) so the
+     * real-landmark output can be pulled with {@code adb exec-out run-as … cat} and compared with
+     * the reference images. Never fails the test.
+     */
+    private void saveForInspection(Bitmap b, String name) {
+        java.io.File dir = new java.io.File(target().getCacheDir(), "fx_test");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            return;
+        }
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name + ".jpg"))) {
+            b.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        } catch (java.io.IOException e) {
+            Log.w(TAG, "could not save " + name, e);
         }
     }
 

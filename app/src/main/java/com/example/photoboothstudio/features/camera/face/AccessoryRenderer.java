@@ -18,7 +18,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * Draws accessory artwork (vector drawables {@code fx_*.xml}) at landmark-derived placements.
+ * Draws accessory artwork (vector drawables {@code fx_*.xml}) at landmark-derived placements, and
+ * the procedural robot-cat mask ({@link RobotCatPainter}).
  *
  * <p>Each vector is rasterized once (on first use) into an ARGB bitmap with a transparent
  * background and reused for every frame/photo; nothing is decoded per frame. One instance belongs
@@ -32,7 +33,8 @@ public final class AccessoryRenderer {
     static final int RASTER_WIDTH = 640;
 
     private final Context appContext;
-    private final Map<FaceEffect, Bitmap> cache = new EnumMap<>(FaceEffect.class);
+    private final Map<AccessoryPlacement.Part, Bitmap> cache = new EnumMap<>(AccessoryPlacement.Part.class);
+    private final RobotCatPainter robotCat = new RobotCatPainter();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
     private boolean released;
@@ -41,32 +43,36 @@ public final class AccessoryRenderer {
         this.appContext = context.getApplicationContext();
     }
 
-    static int drawableFor(FaceEffect effect) {
-        switch (effect) {
+    static int drawableFor(AccessoryPlacement.Part part) {
+        switch (part) {
             case GLASSES:
                 return R.drawable.fx_glasses;
             case CAT_EARS:
                 return R.drawable.fx_cat_ears;
             case FROG_HAT:
                 return R.drawable.fx_frog_hat;
+            case PIG_EARS:
+                return R.drawable.fx_pig_ears;
+            case PIG_SNOUT:
+                return R.drawable.fx_pig_snout;
             default:
                 return 0;
         }
     }
 
-    /** Cached raster of the artwork, or null for non-accessory effects / load failure. */
+    /** Cached raster of one artwork part, or null after release / on load failure. */
     @Nullable
-    Bitmap artwork(FaceEffect effect) {
-        if (released || effect == null || !effect.isAccessory()) {
+    Bitmap artwork(@Nullable AccessoryPlacement.Part part) {
+        if (released || part == null) {
             return null;
         }
-        Bitmap cached = cache.get(effect);
+        Bitmap cached = cache.get(part);
         if (cached != null && !cached.isRecycled()) {
             return cached;
         }
-        Drawable d = AppCompatResources.getDrawable(appContext, drawableFor(effect));
+        Drawable d = AppCompatResources.getDrawable(appContext, drawableFor(part));
         if (d == null || d.getIntrinsicWidth() <= 0 || d.getIntrinsicHeight() <= 0) {
-            Log.e(TAG, "Artwork missing for " + effect);
+            Log.e(TAG, "Artwork missing for " + part);
             return null;
         }
         int w = RASTER_WIDTH;
@@ -74,29 +80,45 @@ public final class AccessoryRenderer {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         d.setBounds(0, 0, w, h);
         d.draw(new Canvas(bmp));
-        cache.put(effect, bmp);
+        cache.put(part, bmp);
         return bmp;
     }
 
+    /** Cached raster of a single-artwork effect (glasses, cat ears, frog hat), or null. */
+    @Nullable
+    Bitmap artwork(FaceEffect effect) {
+        if (effect == null || !effect.isAccessory()) {
+            return null;
+        }
+        return artwork(AccessoryPlacement.singlePart(effect));
+    }
+
     /**
-     * Draws the accessory for one face. Returns false (and draws nothing) when the effect is not
-     * an accessory, the geometry is null or the artwork is unavailable.
+     * Draws the accessory for one face. Returns false when the effect is not an accessory, the
+     * geometry is null or no part could be drawn (artwork unavailable).
      */
     public boolean draw(@NonNull Canvas canvas, FaceEffect effect, @Nullable FaceGeometry geometry) {
-        if (geometry == null) {
+        if (geometry == null || released || effect == null || !effect.isAccessory()) {
             return false;
         }
-        Bitmap art = artwork(effect);
-        if (art == null) {
-            return false;
+        if (effect == FaceEffect.ROBOT_CAT) {
+            return robotCat.draw(canvas, geometry);
         }
-        Mat3 m = AccessoryPlacement.assetToTarget(effect, geometry, art.getWidth(), art.getHeight());
-        if (m == null) {
-            return false;
+        boolean drawn = false;
+        for (AccessoryPlacement.Part part : AccessoryPlacement.partsFor(effect)) {
+            Bitmap art = artwork(part);
+            if (art == null) {
+                continue;
+            }
+            Mat3 m = AccessoryPlacement.assetToTarget(part, geometry, art.getWidth(), art.getHeight());
+            if (m == null) {
+                continue;
+            }
+            matrix.setValues(m.toValues());
+            canvas.drawBitmap(art, matrix, paint);
+            drawn = true;
         }
-        matrix.setValues(m.toValues());
-        canvas.drawBitmap(art, matrix, paint);
-        return true;
+        return drawn;
     }
 
     public void release() {

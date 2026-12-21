@@ -49,6 +49,22 @@ public final class FaceLandmarkIndex {
             409, 270, 269, 267, 0, 37, 39, 40, 185
     };
 
+    /** Face oval, clockwise from the top of the forehead (MediaPipe FACEMESH_FACE_OVAL). */
+    public static final int[] FACE_OVAL = {
+            10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377,
+            152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109
+    };
+
+    /** Eye A (subject's right eye) contour, closed ring (MediaPipe FACEMESH_RIGHT_EYE). */
+    public static final int[] EYE_A_CONTOUR = {
+            33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7
+    };
+
+    /** Eye B (subject's left eye) contour, closed ring (MediaPipe FACEMESH_LEFT_EYE). */
+    public static final int[] EYE_B_CONTOUR = {
+            263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249
+    };
+
     private FaceLandmarkIndex() {
     }
 }

@@ -17,7 +17,10 @@ public final class LiveWarpPlanner {
     public static final long MAX_LANDMARK_AGE_MS = 300;
     static final long CLOCK_MISMATCH_NS = 5_000_000_000L;
 
-    /** Packed uniforms: geom = (cx, cy, rx, ry) × n, param = (cos, sin, strength) × n. */
+    /** Values per region in {@link Plan#param}: cos, sin, strengthX, strengthY. */
+    public static final int PARAM_STRIDE = 4;
+
+    /** Packed uniforms: geom = (cx, cy, rx, ry) × n, param = (cos, sin, strengthX, strengthY) × n. */
     public static final class Plan {
         public final float[] geom;
         public final float[] param;
@@ -25,7 +28,7 @@ public final class LiveWarpPlanner {
 
         public Plan(int maxRegions) {
             geom = new float[maxRegions * 4];
-            param = new float[maxRegions * 3];
+            param = new float[maxRegions * PARAM_STRIDE];
         }
     }
 
@@ -62,7 +65,7 @@ public final class LiveWarpPlanner {
         if (m == null) {
             return;
         }
-        int max = plan.param.length / 3;
+        int max = plan.param.length / PARAM_STRIDE;
         for (FaceTracker.TrackedFace face : frame.faces) {
             FaceGeometry g = FaceGeometry.from(face.mesh.transformed(m));
             List<WarpRegion> regions = WarpRegionFactory.regionsFor(effect, g, intensity);
@@ -79,9 +82,11 @@ public final class LiveWarpPlanner {
                 plan.geom[i * 4 + 1] = r.centerY;
                 plan.geom[i * 4 + 2] = r.radiusX;
                 plan.geom[i * 4 + 3] = r.radiusY;
-                plan.param[i * 3] = (float) Math.cos(r.angle);
-                plan.param[i * 3 + 1] = (float) Math.sin(r.angle);
-                plan.param[i * 3 + 2] = r.strength;
+                int p = i * PARAM_STRIDE;
+                plan.param[p] = (float) Math.cos(r.angle);
+                plan.param[p + 1] = (float) Math.sin(r.angle);
+                plan.param[p + 2] = r.strengthX;
+                plan.param[p + 3] = r.strengthY;
                 plan.count++;
             }
         }

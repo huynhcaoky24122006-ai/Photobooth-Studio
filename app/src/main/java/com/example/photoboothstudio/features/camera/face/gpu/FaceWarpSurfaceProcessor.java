@@ -358,7 +358,7 @@ public final class FaceWarpSurfaceProcessor implements SurfaceProcessor {
         GLES20.glUniform1i(uCount, plan.count);
         if (plan.count > 0) {
             GLES20.glUniform4fv(uGeom, plan.count, plan.geom, 0);
-            GLES20.glUniform3fv(uParam, plan.count, plan.param, 0);
+            GLES20.glUniform4fv(uParam, plan.count, plan.param, 0);
         }
         GLES20.glEnableVertexAttribArray(aPosition);
         GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 0, vertexBuffer);
