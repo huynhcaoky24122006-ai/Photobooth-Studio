@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nền "pill" cho số cường độ bên cạnh SeekBar trong Editor (ds_primary_soft, bo góc ds_radius_s). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ds_primary_soft" />
+    <corners android:radius="@dimen/ds_radius_s" />
+</shape>
