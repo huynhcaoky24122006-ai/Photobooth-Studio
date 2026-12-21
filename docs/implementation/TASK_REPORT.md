@@ -1,6 +1,6 @@
 # Task 1–8 report and traceability
 
-Statuses: PASS (tested and passed) / FAIL / BLOCKED / NOT TESTED; a row with several parts lists each part's status. Device = OPPO CPH2521 (`26ae34af`), Android 16. Git: branch `rebuild/face-effects-task-1-8`, HEAD `946de5d` plus uncommitted reference-image effects (see PROGRESS.md). Device results below are from the 2026-12-21 14:24–14:55 session (DEVICE_TEST_REPORT.md §G) unless noted.
+Statuses: PASS (tested and passed) / FAIL / BLOCKED / NOT TESTED; a row with several parts lists each part's status. Device = OPPO CPH2521 (`26ae34af`), Android 16. Git: the Task 1–8 rebuild is in `f798cf7` + `946de5d`, the reference-image effects in `238f096` (see the commit map in PROGRESS.md). Device results below are from the 2026-12-21 14:24–14:55 session (DEVICE_TEST_REPORT.md §G) unless noted.
 
 | Task | Implementation | Automated tests | Device evidence | Status |
 |---|---|---|---|---|

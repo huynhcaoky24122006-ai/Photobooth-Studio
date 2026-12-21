@@ -2,16 +2,20 @@
 
 Last update: 2026-12-21, about 15:45 (UTC+7). UI/UX redesign section added at the end.
 
-## Git state (verified locally with `git rev-parse HEAD` / `git status`)
+## Git state (commit map, checked with `git log` on 2026-12-21 16:30)
 
-| Item | Value |
+The work is committed and pushed by the owner on branch `rebuild/face-effects-task-1-8`. Claude made no commits or pushes. Earlier versions of this table described uncommitted work that no longer exists; the old text is kept in the external archive (`D:\Photobooth-Studio-Archive\2026-12-21_cleanup\snapshot-before-edit\`).
+
+| Commit | Content |
 |---|---|
-| Branch | `rebuild/face-effects-task-1-8` |
-| HEAD | `946de5d` "Rebuild" (`946de5d909aec7faf23844819dbc064f3b454ee2`), on top of `f798cf7` (the rebuild commit named in the brief is no longer HEAD) |
-| Modified (uncommitted) | `FaceEffect`, `WarpRegion`, `WarpRegionFactory`, `LiveWarpPlanner`, `gpu/WarpShader`, `gpu/FaceWarpSurfaceProcessor`, `FaceGeometry`, `FaceLandmarkIndex`, `AccessoryPlacement`, `AccessoryRenderer`; tests `CombinedFaceEffectTest`, `FaceLandmarkerRealModelInstrumentedTest`; these docs |
-| New (untracked) | `RobotCatPainter.java`, `res/drawable/fx_pig_ears.xml`, `fx_pig_snout.xml`, `ReferenceEffectsTest.java`, `ReferenceEffectsRenderingTest.java`. `reference_images/` was added by the owner |
-| Not touched by Claude | `.idea/misc.xml` (IDE) |
-| Commits / pushes by Claude | none |
+| `bc26012` | Baseline (merge of PR #25), branch point of the rebuild |
+| `f798cf7` | Task 1–8 rebuild: MediaPipe engine, CameraX analysis, accessories, warps, GPU preview, photo effects, tests, docs |
+| `946de5d` | Combined Big Eyes & Big Mouth effect |
+| `238f096` | Reference-image effects (Funny Face, Robot Cat, Pig) and their tests |
+| `fd2e75c` | UI/UX redesign (Material 3 design system) |
+| `9ca72db` | Asset quality pass: launcher icon `ic_launcher_snap`, coin/calendar vectors, welcome background, Daily check-in insets |
+
+Any change after `9ca72db` (project cleanup, Secret Manager for the OTP mailer) is described in the last section.
 
 ## Last gate (final source, clean build)
 
@@ -69,3 +73,18 @@ Not visually inspected: Settings, Daily check-in, Featured, Photo detail, the sh
 - **Daily check-in:** the header overlapped the status bar (no inset handling). It now pads for the system bars.
 - **Gate:** `clean testDebugUnitTest assembleDebug lintDebug` → 147/147 tests, lint 0 errors / 374 warnings. The extra warnings are the kept originals and old launcher resources now reported as unused.
 - **OPPO CPH2521:** launcher icon checked on the home screen (cream background, centred, unclipped, sharp). Coins and calendar checked on Profile, Shop and Daily check-in. Shop frames, stickers and detail sheet render. The welcome layout was checked in an offscreen render, not on the device, because the account was not signed out.
+
+
+## Project cleanup + secret removal, 2026-12-21 16:20–16:45
+
+- Moved to `D:\Photobooth-Studio-Archive\2026-12-21_cleanup\` (SHA-256 verified, second copy under `backup-original-paths\`; see `MANIFEST.md` there):
+  - the executed Task 1–8 plan;
+  - `PROJECT_DOCUMENTATION.md`, superseded by the new README;
+  - `firestore-debug.log`;
+  - `functions.rar`, an October snapshot of `functions/`;
+  - `functions/index_additions.txt` and `functions/README.txt`, already merged;
+  - `AUDIT_REPORT.md`, `BASELINE_REPORT.md` and `DEVICE_LOGCAT.txt`, historical.
+- The pre-edit versions of README, CLAUDE.md and the remaining reports are kept in `snapshot-before-edit\`.
+- `functions/index.js` now uses Secret Manager (`defineSecret`) for the Gmail sender, and the transporter is created lazily inside `sendOtpEmail`. Nothing was deployed; see K23.
+- Rewritten: README.md (actual Java/MediaPipe stack) and CLAUDE.md (branch-independent rules). The stale "uncommitted / HEAD 946de5d" lines in the reports were replaced by the commit map above.
+- Gate: `testDebugUnitTest assembleDebug`, see the final report.

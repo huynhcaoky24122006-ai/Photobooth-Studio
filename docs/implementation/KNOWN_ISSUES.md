@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Last update: 2026-12-21 (afternoon). Git: branch `rebuild/face-effects-task-1-8`, HEAD `946de5d` + uncommitted reference-image effects. Device OPPO CPH2521 (`26ae34af`), Android 16.
+Last update: 2026-12-21 (afternoon). Git: see the commit map in PROGRESS.md (all work below is committed). Device OPPO CPH2521 (`26ae34af`), Android 16.
 
 ## Resolved (with device evidence)
 
@@ -66,3 +66,4 @@ The temporary experiment class was deleted after the run; its logs are in the se
 - **K20 (assets)** No high-resolution source exists for `logo.png` (200×200) or `bg_welcome.png` (522×838). The in-app logo (welcome 208×176dp, about 730 px here) and the welcome background are upscaled at runtime and look soft. They need a larger original or a vector redraw of the logo.
 - **K21 (assets)** The shop sticker thumbnails (Bunny / Bear / Cat / Panda) come from Firebase Storage. They are slightly soft, and the Bear and Panda source images are cropped at the edges. This needs better source files uploaded to Storage; no app-side fix applies.
 - **K22 (assets, size)** `hinhcutehotme.png` (435×841, 289 KB) is shown at 28×60dp. `decor1–3.png`, `hinhcutehotme2.png`, `ic_camera.png` and the old `img_coin` / `img_calendar` / template launcher files are unused but kept, per "do not remove assets".
+- **K23 (security, OPEN, owner action required)** A Gmail App Password for the OTP mailer was hardcoded in `functions/index.js` from commit `d774da3` (2026-12-09). It is in the history of every local and remote branch on GitHub and inside the old `functions.rar` snapshot (now in the external archive). The source now reads `GMAIL_USER` / `GMAIL_APP_PASSWORD` from Firebase Secret Manager. Treat the old password as compromised: revoke it in the Google account (Security → App passwords), create a new one, store it with `firebase functions:secrets:set`, and only then deploy (needs explicit authorization). If `sendOtpEmail` is currently deployed, it still uses the old password until the next deploy, so revoking it stops OTP email until the new version with the secret is deployed. Removing it from Git history needs a coordinated history rewrite (e.g. `git filter-repo`) and a force-push by the owner; revocation is the real fix.

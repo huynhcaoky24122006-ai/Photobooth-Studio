@@ -10,7 +10,7 @@
 | Date | 2026-12-21, 11:25–12:21 (UTC+7) |
 | Camera | front camera (app default); a real person in front of it |
 
-Status legend: PASS (tested on this device and passed), FAIL, BLOCKED, NOT TESTED. Sections A–D were run on 2026-12-21 11:25–12:21 with the build that is now HEAD `f798cf7` (before the combined effect).
+Status legend: PASS (tested on this device and passed), FAIL, BLOCKED, NOT TESTED. Sections A–D were run on 2026-12-21 11:25–12:21 with a build of commit `f798cf7` (before the combined effect, which landed in `946de5d`).
 
 ## A. Model / engine (Task 1, K1)
 
@@ -100,7 +100,7 @@ Soak command (Claude runs it):
 
 ## G. Session 2026-12-21 14:24–14:55 — reference-image effects + outstanding checks
 
-Build: uncommitted working tree on HEAD `946de5d` (Funny Face, Robot Cat, Pig added). `app-debug.apk` and the test APK installed with `adb -s 26ae34af install -r -t` (no uninstall, login and data kept). Front camera unless noted, one real person, indoor light.
+Build: the reference-image effects (Funny Face, Robot Cat, Pig) on top of `946de5d`; that source was later committed by the owner as `238f096`. `app-debug.apk` and the test APK installed with `adb -s 26ae34af install -r -t` (no uninstall, login and data kept). Front camera unless noted, one real person, indoor light.
 Kinds: **I** = instrumented test (`am instrument`), **D** = manual on-device run driven over adb (screenshots + logcat), **J** = JVM test only.
 
 | # | Check | Kind | Result | Evidence |
