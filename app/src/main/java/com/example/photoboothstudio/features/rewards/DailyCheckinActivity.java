@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.rewards;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import com.example.photoboothstudio.utils.RoleManager;
 
 import android.graphics.Typeface;
@@ -12,7 +13,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -67,7 +67,7 @@ public class DailyCheckinActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!RoleManager.requireMember(this)) return;
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_daily_checkin);
 
         progressLoading = findViewById(R.id.progressLoading);

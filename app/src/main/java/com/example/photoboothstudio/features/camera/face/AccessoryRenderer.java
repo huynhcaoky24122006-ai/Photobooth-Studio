@@ -31,6 +31,8 @@ public final class AccessoryRenderer {
     private static final String TAG = "AccessoryRenderer";
     /** Raster width of the cached artwork; enough for 900 px photo cells. */
     static final int RASTER_WIDTH = 640;
+    /** Contact shadow colour (~30 % black). */
+    static final int SHADOW_COLOR = 0x4D000000;
 
     private final Context appContext;
     private final Map<AccessoryPlacement.Part, Bitmap> cache = new EnumMap<>(AccessoryPlacement.Part.class);
@@ -77,11 +79,46 @@ public final class AccessoryRenderer {
         }
         int w = RASTER_WIDTH;
         int h = Math.max(1, Math.round(w * d.getIntrinsicHeight() / (float) d.getIntrinsicWidth()));
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Bitmap art = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         d.setBounds(0, 0, w, h);
-        d.draw(new Canvas(bmp));
+        d.draw(new Canvas(art));
+        Bitmap bmp = withSoftShadow(art);
+        if (bmp != art) {
+            art.recycle();
+        }
         cache.put(part, bmp);
         return bmp;
+    }
+
+    /**
+     * Bakes a soft contact shadow under the artwork (blurred alpha, offset downwards), so stickers
+     * sit on the face instead of floating. Done once per artwork in software; same bitmap size,
+     * so the anchors in {@link AccessoryPlacement} are unchanged. Returns the input on failure.
+     */
+    static Bitmap withSoftShadow(Bitmap art) {
+        int w = art.getWidth();
+        float blur = Math.max(2f, w * 0.012f);
+        Bitmap alpha = null;
+        try {
+            Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            blurPaint.setMaskFilter(new android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            int[] offset = new int[2];
+            alpha = art.extractAlpha(blurPaint, offset);
+            Bitmap out = Bitmap.createBitmap(w, art.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            shadow.setColor(SHADOW_COLOR);
+            c.drawBitmap(alpha, offset[0], offset[1] + blur * 0.9f, shadow);
+            c.drawBitmap(art, 0f, 0f, null);
+            return out;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            Log.w(TAG, "Shadow skipped", e);
+            return art;
+        } finally {
+            if (alpha != null) {
+                alpha.recycle();
+            }
+        }
     }
 
     /** Cached raster of a single-artwork effect (glasses, cat ears, frog hat), or null. */

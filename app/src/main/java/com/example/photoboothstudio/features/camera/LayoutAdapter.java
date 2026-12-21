@@ -13,7 +13,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.LayoutConfig;
-import com.google.android.material.card.MaterialCardView;
 
 import java.util.List;
 
@@ -58,11 +57,13 @@ public class LayoutAdapter extends RecyclerView.Adapter<LayoutAdapter.LayoutView
         holder.imgPreview.setImageResource(layout.getPreviewDrawableRes());
 
         boolean selected = position == selectedPosition;
-        holder.card.setStrokeWidth(dp(context, selected ? 3 : 1));
-        holder.card.setStrokeColor(ContextCompat.getColor(context,
-                selected ? R.color.coral_pink : R.color.card_stroke_subtle));
+        holder.card.setSelected(selected);
+        holder.imgPreview.setColorFilter(ContextCompat.getColor(context,
+                selected ? R.color.ds_dark_bg : R.color.ds_dark_text_secondary));
+        holder.card.setContentDescription("Bố cục " + layout.getName()
+                + (selected ? ", đang chọn" : ""));
 
-        holder.itemView.setOnClickListener(v -> {
+        holder.card.setOnClickListener(v -> {
             int currentPosition = holder.getBindingAdapterPosition();
             if (currentPosition == RecyclerView.NO_POSITION || currentPosition == selectedPosition) {
                 return;
@@ -82,12 +83,8 @@ public class LayoutAdapter extends RecyclerView.Adapter<LayoutAdapter.LayoutView
         return layouts.size();
     }
 
-    private static int dp(Context context, int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
-    }
-
     static class LayoutViewHolder extends RecyclerView.ViewHolder {
-        final MaterialCardView card;
+        final View card;
         final ImageView imgPreview;
         final TextView tvName;
 

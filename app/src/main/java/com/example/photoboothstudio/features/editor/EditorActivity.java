@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.editor;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -25,7 +26,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -119,7 +119,7 @@ public class EditorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_editor);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -280,7 +280,7 @@ public class EditorActivity extends AppCompatActivity {
     private void updateTabStyle(TextView tab, boolean selected) {
         tab.setBackgroundResource(selected ? R.drawable.bg_editor_tab_selected : R.drawable.bg_editor_tab_unselected);
         tab.setTextColor(ContextCompat.getColor(this,
-                selected ? R.color.coral_pink : R.color.gray_dark));
+                selected ? R.color.ds_on_accent : R.color.ds_ink_secondary));
         tab.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
     }
 

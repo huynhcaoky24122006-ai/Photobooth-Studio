@@ -1,24 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Camera ("darkroom"): full-bleed dark stage, floating glass controls on top, one bottom sheet
+     with effect categories, the effect carousel and the capture row (layout · shutter · flip). -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/black">
+    android:background="@color/ds_dark_bg">
 
-    <!-- Vùng sân khấu hiển thị các ô layout (1x1, 2x2, Strip3) và PreviewView nằm đúng trong ô đang chụp -->
+    <!-- Top bar: back · title · timer -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/ds_space_4"
+        android:paddingTop="@dimen/ds_space_2"
+        android:paddingEnd="@dimen/ds_space_4"
+        android:paddingBottom="@dimen/ds_space_2"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="@dimen/ds_icon_button"
+            android:layout_height="@dimen/ds_icon_button"
+            android:background="@drawable/ds_glass_circle"
+            android:contentDescription="Quay lại"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@android:color/white" />
+
+        <!-- Capture layout: 1 ô / 2x2 / Strip 3 -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="@dimen/ds_space_2"
+            android:layout_marginEnd="@dimen/ds_space_2"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvLayouts"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_gravity="center"
+                android:background="@drawable/ds_glass_pill"
+                android:overScrollMode="never"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/ds_glass_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_timer"
+                app:tint="@color/ds_dark_text_secondary" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupCountdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="2dp"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipCountdown3"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:checked="true"
+                    android:contentDescription="Đếm ngược 3 giây"
+                    android:text="3s"
+                    android:textColor="@color/ds_segment_text"
+                    android:textSize="13sp"
+                    app:checkedIconVisible="false"
+                    app:chipBackgroundColor="@color/ds_seg_chip_bg"
+                    app:chipSurfaceColor="@android:color/transparent"
+                    app:chipCornerRadius="16dp"
+                    app:chipMinHeight="32dp"
+                    app:chipStrokeWidth="0dp"
+                    app:ensureMinTouchTargetSize="false" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipCountdown5"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:contentDescription="Đếm ngược 5 giây"
+                    android:text="5s"
+                    android:textColor="@color/ds_segment_text"
+                    android:textSize="13sp"
+                    app:checkedIconVisible="false"
+                    app:chipBackgroundColor="@color/ds_seg_chip_bg"
+                    app:chipSurfaceColor="@android:color/transparent"
+                    app:chipCornerRadius="16dp"
+                    app:chipMinHeight="32dp"
+                    app:chipStrokeWidth="0dp"
+                    app:ensureMinTouchTargetSize="false" />
+
+            </com.google.android.material.chip.ChipGroup>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Stage: layout cells (1x1, 2x2, Strip 3) with the PreviewView inside the active cell -->
     <FrameLayout
         android:id="@+id/cameraStageContainer"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp"
-        app:layout_constraintBottom_toTopOf="@id/btnCapture"
+        android:layout_marginStart="@dimen/ds_space_3"
+        android:layout_marginTop="@dimen/ds_space_1"
+        android:layout_marginEnd="@dimen/ds_space_3"
+        android:layout_marginBottom="@dimen/ds_space_3"
+        app:layout_constraintBottom_toTopOf="@id/layoutPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvFaceHint">
+        app:layout_constraintTop_toBottomOf="@id/topBar">
 
         <androidx.camera.view.PreviewView
             android:id="@+id/previewView"
@@ -26,14 +139,12 @@
             android:layout_height="0dp"
             android:visibility="invisible" />
 
-        <!-- Lớp vẽ khung khuôn mặt, phủ đúng lên PreviewView trong ô đang chụp -->
         <com.example.photoboothstudio.features.camera.FaceOverlayView
             android:id="@+id/faceOverlay"
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:visibility="invisible" />
 
-        <!-- Lớp vẽ phụ kiện khuôn mặt (kính, tai mèo, mũ ếch) theo landmark MediaPipe -->
         <com.example.photoboothstudio.features.camera.face.FaceEffectOverlayView
             android:id="@+id/faceEffectOverlay"
             android:layout_width="0dp"
@@ -42,173 +153,172 @@
 
     </FrameLayout>
 
-    <!-- Nút quay lại -->
-    <ImageButton
-        android:id="@+id/btnBack"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="12dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Quay lại"
-        android:padding="8dp"
-        android:src="@drawable/ic_arrow_back"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="@android:color/white" />
+    <!-- Capture flash (white, animated on each shot) -->
+    <View
+        android:id="@+id/flashView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:alpha="0"
+        android:background="@android:color/white"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="@id/cameraStageContainer"
+        app:layout_constraintEnd_toEndOf="@id/cameraStageContainer"
+        app:layout_constraintStart_toStartOf="@id/cameraStageContainer"
+        app:layout_constraintTop_toTopOf="@id/cameraStageContainer" />
 
-    <!-- Nút chuyển camera trước / sau -->
-    <ImageButton
-        android:id="@+id/btnSwitchCamera"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="12dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Đổi camera"
-        android:padding="8dp"
-        android:src="@drawable/ic_camera_switch"
-        app:layout_constraintStart_toEndOf="@id/btnBack"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tint="@android:color/white" />
-
-    <!-- Chọn thời gian đếm ngược 3s / 5s -->
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/chipGroupCountdown"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="12dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chipCountdown3"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="3 giây"
-            android:textColor="@color/deep_teal"
-            app:chipBackgroundColor="#E6FFFFFF"
-            app:chipStrokeWidth="0dp" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chipCountdown5"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="5 giây"
-            android:textColor="@color/deep_teal"
-            app:chipBackgroundColor="#E6FFFFFF"
-            app:chipStrokeWidth="0dp" />
-
-    </com.google.android.material.chip.ChipGroup>
-
-    <!-- Gợi ý căn chỉnh khuôn mặt -->
+    <!-- Face framing hint, floating over the top of the stage -->
     <TextView
         android:id="@+id/tvFaceHint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_face_hint"
-        android:paddingStart="16dp"
-        android:paddingTop="8dp"
+        android:layout_marginTop="@dimen/ds_space_3"
+        android:background="@drawable/ds_glass_pill"
+        android:drawablePadding="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingTop="7dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="8dp"
+        android:paddingBottom="7dp"
         android:text="Đưa khuôn mặt vào giữa khung"
         android:textColor="@android:color/white"
-        android:textSize="14sp"
-        android:textStyle="bold"
+        android:textSize="13sp"
+        app:drawableStartCompat="@drawable/ds_hint_dot"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/chipGroupCountdown" />
+        app:layout_constraintTop_toTopOf="@id/cameraStageContainer" />
 
-    <!-- Đếm ngược -->
+    <!-- Selected effect name, shown briefly after a change -->
+    <TextView
+        android:id="@+id/tvEffectName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ds_space_4"
+        android:alpha="0"
+        android:background="@drawable/ds_glass_pill"
+        android:fontFamily="sans-serif-medium"
+        android:paddingStart="18dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="8dp"
+        android:textColor="@android:color/white"
+        android:textSize="15sp"
+        app:layout_constraintBottom_toBottomOf="@id/cameraStageContainer"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:alpha="1"
+        tools:text="Mèo máy" />
+
+    <!-- Countdown -->
     <TextView
         android:id="@+id/tvCountdown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:shadowColor="#80000000"
-        android:shadowDx="2"
-        android:shadowDy="2"
-        android:shadowRadius="8"
+        android:fontFamily="sans-serif-black"
+        android:shadowColor="#99000000"
+        android:shadowDy="4"
+        android:shadowRadius="18"
         android:text="3"
         android:textColor="@android:color/white"
-        android:textSize="96sp"
-        android:textStyle="bold"
+        android:textSize="112sp"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/layoutPanel"
+        app:layout_constraintBottom_toBottomOf="@id/cameraStageContainer"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="@id/cameraStageContainer" />
 
-    <!-- Nút chụp -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/btnCapture"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="20dp"
-        android:contentDescription="Chụp ảnh"
-        android:src="@drawable/ic_camera"
-        app:backgroundTint="@color/coral_pink"
-        app:borderWidth="4dp"
-        app:elevation="8dp"
-        app:fabSize="normal"
-        app:layout_constraintBottom_toTopOf="@id/layoutPanel"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:tint="@android:color/white" />
-
-    <!-- Bảng chọn bố cục -->
+    <!-- Bottom sheet -->
     <LinearLayout
         android:id="@+id/layoutPanel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="#B3000000"
+        android:background="@drawable/ds_dark_sheet"
         android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="@dimen/ds_space_4"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:scrollbars="none">
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/ds_sheet_handle"
+            android:importantForAccessibility="no" />
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chipGroupEffects"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true" />
-
-        </HorizontalScrollView>
-
-        <TextView
+        <!-- Effect categories -->
+        <LinearLayout
+            android:id="@+id/effectTabs"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Chọn bố cục chụp"
-            android:textColor="@android:color/white"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:layout_height="34dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/ds_glass_pill"
+            android:orientation="horizontal"
+            android:padding="3dp">
 
+            <TextView
+                android:id="@+id/tabEffectsAll"
+                style="@style/DS.CameraTab"
+                android:text="Tất cả" />
+
+            <TextView
+                android:id="@+id/tabEffectsAccessory"
+                style="@style/DS.CameraTab"
+                android:text="Phụ kiện" />
+
+            <TextView
+                android:id="@+id/tabEffectsWarp"
+                style="@style/DS.CameraTab"
+                android:text="Biến hình" />
+        </LinearLayout>
+
+        <!-- Effect carousel -->
         <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvLayouts"
+            android:id="@+id/rvEffects"
             android:layout_width="match_parent"
-            android:layout_height="104dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ds_space_2"
             android:clipToPadding="false"
-            android:overScrollMode="never" />
+            android:overScrollMode="never"
+            android:paddingStart="@dimen/ds_space_3"
+            android:paddingEnd="@dimen/ds_space_3" />
 
+        <!-- Capture row: layouts · shutter · flip camera -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ds_space_2"
+            android:paddingStart="@dimen/ds_space_4"
+            android:paddingEnd="@dimen/ds_space_4">
+
+            <ImageButton
+                android:id="@+id/btnCapture"
+                android:layout_width="@dimen/ds_shutter"
+                android:layout_height="@dimen/ds_shutter"
+                android:background="@drawable/ds_shutter"
+                android:contentDescription="Chụp ảnh"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <ImageButton
+                android:id="@+id/btnSwitchCamera"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/ds_glass_circle"
+                android:contentDescription="Đổi camera trước / sau"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_flip_camera"
+                app:layout_constraintBottom_toBottomOf="@id/btnCapture"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@id/btnCapture"
+                app:tint="@android:color/white" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

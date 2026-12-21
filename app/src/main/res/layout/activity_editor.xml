@@ -4,15 +4,14 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream"
+    android:background="@color/ds_paper"
     android:orientation="vertical">
 
     <!-- Thanh tiêu đề -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="@color/white"
-        android:elevation="2dp"
+        android:background="@color/ds_paper"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
@@ -72,7 +71,7 @@
         android:id="@+id/scrollResourceFilters"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/white"
+        android:background="@color/ds_paper"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
@@ -87,7 +86,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterAll"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/DS.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
@@ -96,7 +95,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterOwned"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/DS.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
@@ -104,7 +103,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterFree"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/DS.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
@@ -112,7 +111,7 @@
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterVip"
-                style="@style/Widget.Material3.Chip.Assist"
+                style="@style/DS.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
@@ -269,7 +268,7 @@
             android:background="@drawable/bg_editor_tab_selected"
             android:gravity="center"
             android:text="Khung"
-            android:textColor="@color/coral_pink"
+            android:textColor="@color/ds_on_accent"
             android:textSize="14sp"
             android:textStyle="bold" />
 

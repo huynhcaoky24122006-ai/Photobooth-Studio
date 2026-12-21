@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
         android:visibility="gone"
-        app:cardBackgroundColor="#F9E6DB"
+        app:cardBackgroundColor="@color/ds_accent_soft"
         app:cardCornerRadius="18dp"
         app:cardElevation="0dp">
 
@@ -27,7 +27,7 @@
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite"
                 android:text="Bạn được chọn trở thành Người nổi bật"
-                android:textColor="@color/deep_teal_dark"
+                android:textColor="@color/ds_ink"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -43,7 +43,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Từ chối"
-                    android:textColor="@color/deep_teal" />
+                    android:textColor="@color/ds_primary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/featuredAccept"
@@ -52,7 +52,7 @@
                     android:layout_marginStart="8dp"
                     android:text="Đồng ý"
                     android:textColor="@color/white"
-                    app:backgroundTint="@color/deep_teal" />
+                    app:backgroundTint="@color/ds_primary" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -61,26 +61,27 @@
         android:id="@+id/btnFeatured"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="14dp"
+        android:layout_marginBottom="@dimen/ds_space_3"
         android:clickable="true"
         android:focusable="true"
-        app:cardBackgroundColor="@color/deep_teal_dark"
-        app:cardCornerRadius="18dp"
+        app:cardBackgroundColor="@color/ds_surface"
+        app:cardCornerRadius="@dimen/ds_radius_l"
         app:cardElevation="0dp"
-        app:strokeWidth="0dp">
+        app:strokeColor="@color/ds_outline"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="82dp"
+            android:minHeight="80dp"
             android:padding="10dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/featuredCover"
                 android:layout_width="66dp"
                 android:layout_height="66dp"
-                android:background="#E5EFEB"
+                android:background="@color/ds_primary_soft"
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_nav_gallery"
@@ -96,17 +97,17 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:text="Người nổi bật"
-                    android:textColor="@color/white"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/ds_ink"
+                    android:textSize="16sp" />
 
                 <TextView
                     android:id="@+id/featuredCoverName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Xem ảnh nổi bật"
-                    android:textColor="#D3E6E5"
+                    android:textColor="@color/ds_ink_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -115,9 +116,7 @@
                 android:layout_height="24dp"
                 android:layout_marginEnd="6dp"
                 android:importantForAccessibility="no"
-                android:rotation="180"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="@color/white" />
+                android:src="@drawable/ic_chevron_right" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

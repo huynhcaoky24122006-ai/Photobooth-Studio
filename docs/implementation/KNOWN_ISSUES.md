@@ -60,3 +60,6 @@ The temporary experiment class was deleted after the run; its logs are in the se
 | K7 | Info | Robolectric cannot load MediaPipe native code; real inference is verified only by the instrumented test and on device | — | — |
 | K9 | Low (pre-existing UX) | Framing hint says "Dịch lên trên" (move up) even when the face is centred in the square preview. The thresholds in `FaceOverlayView` (`TARGET_CENTER_Y = 0.40`, …) are unchanged from the baseline and tuned for a preview partly covered by the bottom panel | screenshots e_glasses3, cat3, frog4 | Not changed (outside the face-effect scope); owner may retune |
 | K10 | Low | A full-profile head turn is not detected by the Face Landmarker, so effects disappear until the face turns back | screenshot cat4 | Model limitation; no crash |
+
+- **K18 (UI, minor)** Camera, Strip 3 / 2x2: the floating face-hint pill sits over the top of the stage and overlaps the top of the active cell (the forehead area). It is informational only and hides when the face is framed well (hint GOOD).
+- **K19 (UI)** Screens without a layout pass (Settings, Daily check-in, Featured, Photo detail, shop detail sheet, auth) only get the theme and colour-token change; their layouts are still the old style.

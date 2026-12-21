@@ -4,43 +4,38 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream"
+    android:background="@color/ds_paper"
     android:orientation="vertical">
 
-    <!-- Thanh tiêu đề -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@android:color/white"
-        android:elevation="3dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Thư viện"
-            android:textColor="@color/deep_teal"
-            android:textSize="18sp"
-            android:textStyle="bold" />
-
-    </LinearLayout>
+    <!-- Title -->
+    <TextView
+        style="@style/DS.Text.Display"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/ds_screen_margin"
+        android:layout_marginTop="@dimen/ds_space_4"
+        android:text="Thư viện" />
 
     <!-- Tab Layout -->
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabLayoutInventory"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/white"
-        app:tabIndicatorColor="@color/coral_pink"
-        app:tabIndicatorHeight="3dp"
+        android:layout_marginStart="@dimen/ds_screen_margin"
+        android:layout_marginTop="@dimen/ds_space_3"
+        android:layout_marginEnd="@dimen/ds_screen_margin"
+        android:layout_marginBottom="@dimen/ds_space_2"
+        android:background="@drawable/ds_tab_track"
+        app:tabGravity="fill"
+        app:tabIndicator="@drawable/ds_tab_indicator"
+        app:tabIndicatorColor="@null"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorGravity="stretch"
         app:tabMode="fixed"
-        app:tabSelectedTextColor="@color/coral_pink"
-        app:tabTextColor="@color/gray_dark">
+        app:tabRippleColor="@android:color/transparent"
+        app:tabSelectedTextColor="@color/ds_on_accent"
+        app:tabTextAppearance="@style/DS.TabText"
+        app:tabTextColor="@color/ds_ink_secondary">
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"
@@ -71,7 +66,9 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:padding="5dp" />
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="@dimen/ds_space_4" />
 
         <!-- RecyclerView cho Frames sở hữu -->
         <androidx.recyclerview.widget.RecyclerView
@@ -80,7 +77,8 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:padding="8dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:visibility="gone" />
 
         <!-- RecyclerView cho Stickers sở hữu -->
@@ -90,7 +88,8 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:padding="8dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
             android:visibility="gone" />
 
         <ProgressBar
@@ -99,20 +98,23 @@
             android:layout_height="44dp"
             android:layout_gravity="center"
             android:indeterminate="true"
-            android:indeterminateTint="@color/purple_primary"
+            android:indeterminateTint="@color/ds_accent"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvMessage"
+            style="@style/DS.Text.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:layout_marginStart="@dimen/ds_screen_margin"
+            android:layout_marginEnd="@dimen/ds_screen_margin"
+            android:background="@drawable/ds_empty_card"
+            android:drawablePadding="@dimen/ds_space_3"
             android:gravity="center"
-            android:lineSpacingExtra="2dp"
-            android:paddingStart="32dp"
-            android:paddingEnd="32dp"
-            android:textColor="@color/gray_dark"
-            android:textSize="15sp"
+            android:padding="@dimen/ds_space_6"
+            app:drawableTint="@color/ds_ink_tertiary"
+            app:drawableTopCompat="@drawable/ic_nav_gallery"
             android:visibility="gone" />
 
     </FrameLayout>

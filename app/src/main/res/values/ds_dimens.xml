@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing scale (4 dp grid) -->
+    <dimen name="ds_space_1">4dp</dimen>
+    <dimen name="ds_space_2">8dp</dimen>
+    <dimen name="ds_space_3">12dp</dimen>
+    <dimen name="ds_space_4">16dp</dimen>
+    <dimen name="ds_space_5">20dp</dimen>
+    <dimen name="ds_space_6">24dp</dimen>
+    <dimen name="ds_space_8">32dp</dimen>
+    <dimen name="ds_screen_margin">20dp</dimen>
+
+    <!-- Corner radii -->
+    <dimen name="ds_radius_s">10dp</dimen>
+    <dimen name="ds_radius_m">16dp</dimen>
+    <dimen name="ds_radius_l">24dp</dimen>
+    <dimen name="ds_radius_xl">32dp</dimen>
+
+    <!-- Components -->
+    <dimen name="ds_button_height">52dp</dimen>
+    <dimen name="ds_icon_button">44dp</dimen>
+    <dimen name="ds_shutter">78dp</dimen>
+    <dimen name="ds_effect_thumb">60dp</dimen>
+</resources>

@@ -37,9 +37,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:textColor="@color/text_black"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/ds_ink"
             android:textSize="20sp"
-            android:textStyle="bold"
             tools:text="Tiêu đề" />
 
         <TextView
@@ -49,7 +49,7 @@
             android:layout_marginTop="8dp"
             android:gravity="center"
             android:lineSpacingExtra="2dp"
-            android:textColor="@color/gray_dark"
+            android:textColor="@color/ds_ink_secondary"
             android:textSize="15sp"
             tools:text="Nội dung thông báo" />
 
@@ -62,35 +62,35 @@
             <!-- Nút phụ (Hủy): chỉ hiện khi có negativeText -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnNegative"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="50dp"
                 android:layout_marginEnd="12dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:textAllCaps="false"
-                android:textColor="@color/purple_primary"
+                android:textColor="@color/ds_primary"
                 android:textSize="15sp"
-                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium"
                 android:visibility="gone"
                 app:cornerRadius="100dp"
-                app:strokeColor="@color/purple_primary"
-                app:strokeWidth="1dp" />
+                app:strokeColor="@color/ds_outline_strong"
+                app:strokeWidth="1.5dp" />
 
             <!-- Nút chính -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPositive"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="50dp"
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 android:textSize="15sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/purple_primary"
+                android:fontFamily="sans-serif-medium"
+                app:backgroundTint="@color/ds_accent"
                 app:cornerRadius="100dp" />
         </LinearLayout>
     </LinearLayout>

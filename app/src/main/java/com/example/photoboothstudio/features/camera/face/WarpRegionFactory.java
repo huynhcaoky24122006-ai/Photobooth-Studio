@@ -14,9 +14,12 @@ import java.util.List;
  */
 public final class WarpRegionFactory {
 
-    /** Strength at intensity 1.0 (≈1.5× magnification at the centre). */
-    public static final float EYE_STRENGTH = 0.35f;
-    public static final float MOUTH_STRENGTH = 0.38f;
+    /**
+     * Strength at intensity 1.0: eyes ≈1.7×, mouth ≈1.8× magnification at the centre (raised from
+     * 0.35 / 0.38 after on-device review: the old values read as barely changed).
+     */
+    public static final float EYE_STRENGTH = 0.42f;
+    public static final float MOUTH_STRENGTH = 0.45f;
 
     /**
      * Funny Face (reference image 1): eyes and lips magnified and stretched sideways. Along the

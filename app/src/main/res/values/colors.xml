@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Mẫu màu gốc (Được giữ nguyên) -->
+    <!-- Legacy tokens. Several are re-pointed to the design-system values in ds_colors.xml
+         (cream → ds_paper, coral → ds_accent, purple → ds_primary, …) so older screens match. -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="cream">#F3EAD5</color>
+    <color name="cream">#FAF5EC</color>
     <color name="deep_teal">#2B525E</color>
-    <color name="coral_pink">#E26D5C</color>
+    <color name="coral_pink">#E8705F</color>
     <color name="muted_sage">#5B8287</color>
 
     <!-- Mẫu màu bổ sung cho Photobooth Studio -->
@@ -13,7 +14,7 @@
     <color name="deep_teal_dark">#1D3B44</color>
     <color name="deep_teal_light">#3B6E7E</color>
     <color name="deep_teal_translucent">#1A2B525E</color>
-    <color name="coral_pink_dark">#C45242</color>
+    <color name="coral_pink_dark">#C9574A</color>
     <color name="coral_pink_light">#FF9E8D</color>
     <color name="muted_sage_light">#7C9E9F</color>
 
@@ -31,18 +32,18 @@
     <color name="vip_gold_light">#FFF2A3</color>
 
     <!-- Neutral & Surfaces (Thanh phân cách, Nền phụ, Overlay) -->
-    <color name="gray_light">#F5F5F5</color>
+    <color name="gray_light">#F1E8D6</color>
     <color name="gray_medium">#9E9E9E</color>
-    <color name="gray_dark">#424242</color>
-    <color name="divider_color">#E0E0E0</color>
+    <color name="gray_dark">#5E7479</color>
+    <color name="divider_color">#1F2B525E</color>
     <color name="overlay_dark">#80000000</color>
 
     <!-- Status & Feedback (Thông báo Lỗi, Thành công, Cảnh báo) -->
-    <color name="error_red">#D32F2F</color>
+    <color name="error_red">#D2493C</color>
     <color name="error_bg">#FFF0F0</color>
     <color name="error_stroke">#FFCDD2</color>
 
-    <color name="success_green">#388E3C</color>
+    <color name="success_green">#3A8F5C</color>
     <color name="success_bg">#E8F5E9</color>
 
     <color name="warning_orange">#F57C00</color>
@@ -52,9 +53,9 @@
     <color name="info_bg">#E3F2FD</color>
 
     <!-- Dialog Colors -->
-    <color name="dialog_surface">#FFFDF5</color>
+    <color name="dialog_surface">#FFFFFF</color>
     <color name="dialog_warning_icon">#E65100</color>
-    <color name="purple_primary">#583C8E</color>
-    <color name="avatar_bg">#F2EDFC</color>
-    <color name="text_black">#111111</color>
+    <color name="purple_primary">#2B525E</color>
+    <color name="avatar_bg">#E3ECEC</color>
+    <color name="text_black">#1D3B44</color>
 </resources>

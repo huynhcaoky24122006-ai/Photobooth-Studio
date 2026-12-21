@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.member;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -8,7 +9,6 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -45,7 +45,7 @@ public class FeaturedActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (!RoleManager.requireMember(this)) return;
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightStatusBars(true);
         setContentView(R.layout.activity_featured);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.featuredRoot), (view, insets) -> {

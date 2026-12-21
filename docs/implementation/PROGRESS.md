@@ -1,6 +1,6 @@
 # Progress (Task 1–8 rebuild + Big Eyes & Big Mouth + reference-image effects)
 
-Last update: 2026-12-21, about 15:00 (UTC+7).
+Last update: 2026-12-21, about 15:45 (UTC+7). UI/UX redesign section added at the end.
 
 ## Git state (verified locally with `git rev-parse HEAD` / `git status`)
 
@@ -36,3 +36,22 @@ Last update: 2026-12-21, about 15:00 (UTC+7).
 - GPU failure fallback: BLOCKED (no test hook).
 - Rotation / activity re-creation: NOT TESTED.
 - APK size decision (K2): unchanged; recommendation in TASK_REPORT.md.
+
+
+## UI/UX redesign (P1 → P4), 2026-12-21 15:15–15:45
+
+Design system (one source for every screen): `values/ds_colors.xml`, `ds_dimens.xml`, `ds_styles.xml`, `color/ds_*`, `drawable/ds_*`.
+Theme maps it onto Material 3 (`colorPrimary` teal, `colorSecondary` coral, paper background, flat default card).
+Legacy tokens in `colors.xml` (`cream`, `coral_pink`, `purple_primary`, `gray_*`, `dialog_surface` and others) now point at design-system values, so older screens match.
+`utils/SystemBars` pins light or dark system-bar icons per screen, independent of the phone's dark mode.
+
+| Priority | Changes | Device check (OPPO CPH2521) |
+|---|---|---|
+| P1 Camera + effects | Dark full-bleed stage; glass top bar (back, layout segment 1 ô/2x2/Strip 3, 3s/5s timer); floating face-hint pill; bottom sheet with category tabs (Tất cả / Phụ kiện / Biến hình) that filter, a round-thumbnail effect carousel (`EffectPickerAdapter`, `item_effect.xml`, new `ic_fx_*` icons) with coral ring, press scale, centring scroll and settings-aware haptics; ring shutter; flip button with rotation; effect-name toast; countdown pop animation; capture flash. Accessories get a baked soft contact shadow (`AccessoryRenderer.withSoftShadow`). Big Eyes / Big Mouth strength 0.35/0.38 → 0.42/0.45 | PASS: Funny Face, Pig (with shadow), Robot Cat live; countdown disables controls; capture → Editor → Result; Strip 3 + Combined, all 3 shots with the effect |
+| P2 Home + nav | Shared `view_bottom_nav.xml` (included in main + 3 legacy layouts): pill indicator from selected state, coral camera action, fade between tabs | PASS: tab switching, status-bar icons readable in system dark mode |
+| P3 Profile + Shop | Profile: identity header, teal wallet card (coins + check-in), stats card, featured card, settings row, quiet logout. Shop: title + coin pill, design-system chips, resource cards (paper tile, badges, coin price, coral / tonal CTA); also used by the Gallery inventory tabs | PASS (visual) |
+| P4 Gallery / Editor / Result / dialogs | Gallery title + segmented tabs, rounded tiles, empty-state card; Editor chips and tabs; Result card fits the photo/strip with primary + secondary buttons; alert/loading dialogs restyled (no default card stroke) | PASS (visual): Gallery 3 tabs, Editor, Result 1 ô and Strip 3, unlock dialog |
+
+Gate after the redesign: `clean testDebugUnitTest assembleDebug lintDebug` → BUILD SUCCESSFUL, **147/147** tests, lint **0 errors / 364 warnings** (was 398).
+Not re-run after the redesign: the instrumented real-model test (face pipeline code unchanged except the two strength constants and the accessory shadow).
+Not visually inspected: Settings, Daily check-in, Featured, Photo detail, the shop detail bottom sheet, auth screens. They inherit the theme and token changes but have no layout pass.

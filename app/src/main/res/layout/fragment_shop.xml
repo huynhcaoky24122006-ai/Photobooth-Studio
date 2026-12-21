@@ -1,169 +1,147 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Shop: title + coin balance, category filters, 2-column resource grid. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/cream"
+    android:background="@color/ds_paper"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="@color/white"
-        android:elevation="2dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp">
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/ds_screen_margin"
+        android:paddingTop="@dimen/ds_space_4"
+        android:paddingEnd="@dimen/ds_screen_margin">
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="center"
-            android:text="Cửa hàng"
-            android:textColor="@color/deep_teal"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
 
-    </LinearLayout>
+            <TextView
+                style="@style/DS.Text.Display"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cửa hàng" />
 
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="14dp"
-        android:layout_marginEnd="16dp"
-        app:cardBackgroundColor="@color/deep_teal"
-        app:cardCornerRadius="18dp"
-        app:cardElevation="1dp"
-        app:strokeColor="@color/deep_teal_light"
-        app:strokeWidth="1dp">
+            <TextView
+                style="@style/DS.Text.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Khung ảnh &amp; sticker" />
+        </LinearLayout>
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/ds_coin_pill"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="14dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="14dp">
 
             <ImageView
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:contentDescription="Xu"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Số dư xu"
                 android:src="@drawable/img_coin" />
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/tvCoins"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Số dư hiện tại"
-                    android:textColor="#BDE0E5"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/tvCoins"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0 Xu"
-                    android:textColor="@color/white"
-                    android:textSize="22sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                android:fontFamily="sans-serif-medium"
+                android:text="0 Xu"
+                android:textColor="@color/ds_ink"
+                android:textSize="15sp" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/chipGroupFilters"
+    <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="10dp"
-        android:layout_marginEnd="16dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        android:layout_marginTop="@dimen/ds_space_3"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/ds_screen_margin"
+        android:paddingEnd="@dimen/ds_screen_margin"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupFilters"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="8dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipAll"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/DS.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checkable="true"
             android:checked="true"
-            android:text="Tất cả"
-            android:textColor="@color/chip_text_selector"
-            app:chipBackgroundColor="@color/chip_bg_selector"
-            app:chipStrokeColor="@color/chip_stroke_selector"
-            app:chipStrokeWidth="1dp"
-            app:checkedIconVisible="false"
-            app:rippleColor="@color/coral_pink_light" />
+            android:text="Tất cả" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipFrames"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/DS.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checkable="true"
-            android:text="Khung ảnh"
-            android:textColor="@color/chip_text_selector"
-            app:chipBackgroundColor="@color/chip_bg_selector"
-            app:chipStrokeColor="@color/chip_stroke_selector"
-            app:chipStrokeWidth="1dp"
-            app:checkedIconVisible="false"
-            app:rippleColor="@color/coral_pink_light" />
+            android:text="Khung ảnh" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/chipStickers"
-            style="@style/Widget.Material3.Chip.Assist"
+            style="@style/DS.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:checkable="true"
-            android:text="Sticker"
-            android:textColor="@color/chip_text_selector"
-            app:chipBackgroundColor="@color/chip_bg_selector"
-            app:chipStrokeColor="@color/chip_stroke_selector"
-            app:chipStrokeWidth="1dp"
-            app:checkedIconVisible="false"
-            app:rippleColor="@color/coral_pink_light" />
-    </com.google.android.material.chip.ChipGroup>
+            android:text="Sticker" />
+
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
 
     <ProgressBar
         android:id="@+id/progressLoading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
         android:layout_gravity="center"
-        android:layout_marginTop="28dp"
-        android:indeterminateTint="@color/deep_teal" />
+        android:layout_marginTop="40dp"
+        android:indeterminateTint="@color/ds_accent" />
 
     <TextView
         android:id="@+id/tvMessage"
+        style="@style/DS.Text.Body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="20dp"
-        android:background="@drawable/bg_btn_checkin"
+        android:layout_marginStart="@dimen/ds_screen_margin"
+        android:layout_marginTop="@dimen/ds_space_6"
+        android:layout_marginEnd="@dimen/ds_screen_margin"
+        android:background="@drawable/ds_empty_card"
+        android:drawablePadding="@dimen/ds_space_3"
         android:gravity="center"
-        android:padding="16dp"
+        android:padding="@dimen/ds_space_6"
         android:text="Cửa hàng đang cập nhật tài nguyên"
-        android:textColor="@color/deep_teal"
-        android:textSize="15sp"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:drawableTopCompat="@drawable/ic_nav_shop"
+        app:drawableTint="@color/ds_ink_tertiary" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvShop"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="@dimen/ds_space_2"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="@dimen/ds_space_4" />
 </LinearLayout>

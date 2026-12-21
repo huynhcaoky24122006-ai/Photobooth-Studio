@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.camera;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.Manifest;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -22,7 +23,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -67,9 +67,7 @@ import com.example.photoboothstudio.models.LayoutConfig;
 import com.example.photoboothstudio.models.LayoutGeometry;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.PermissionHelper;
-import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.nio.ByteBuffer;
@@ -101,11 +99,19 @@ public class CameraActivity extends AppCompatActivity {
     private PreviewView previewView;
     private FaceOverlayView faceOverlay;
     private FaceEffectOverlayView faceEffectOverlay;
-    private ChipGroup chipGroupEffects;
+    private RecyclerView rvEffects;
+    private EffectPickerAdapter effectAdapter;
+    private TextView tabEffectsAll;
+    private TextView tabEffectsAccessory;
+    private TextView tabEffectsWarp;
+    private View effectTabs;
+    private View topBar;
+    private View flashView;
+    private TextView tvEffectName;
     private TextView tvFaceHint;
     private ImageButton btnBack;
     private ImageButton btnSwitchCamera;
-    private FloatingActionButton btnCapture;
+    private ImageButton btnCapture;
     private TextView tvCountdown;
     private RecyclerView rvLayouts;
     private LinearLayout layoutPanel;
@@ -168,7 +174,7 @@ public class CameraActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        SystemBars.enableDark(this);
         setContentView(R.layout.activity_camera);
 
         cameraStageContainer = findViewById(R.id.cameraStageContainer);
@@ -183,7 +189,14 @@ public class CameraActivity extends AppCompatActivity {
         layoutPanel = findViewById(R.id.layoutPanel);
         chipGroupCountdown = findViewById(R.id.chipGroupCountdown);
         faceEffectOverlay = findViewById(R.id.faceEffectOverlay);
-        chipGroupEffects = findViewById(R.id.chipGroupEffects);
+        rvEffects = findViewById(R.id.rvEffects);
+        tabEffectsAll = findViewById(R.id.tabEffectsAll);
+        tabEffectsAccessory = findViewById(R.id.tabEffectsAccessory);
+        tabEffectsWarp = findViewById(R.id.tabEffectsWarp);
+        effectTabs = findViewById(R.id.effectTabs);
+        topBar = findViewById(R.id.topBar);
+        flashView = findViewById(R.id.flashView);
+        tvEffectName = findViewById(R.id.tvEffectName);
 
         applyWindowInsets();
 
@@ -257,24 +270,8 @@ public class CameraActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
 
-            ViewGroup.MarginLayoutParams backParams =
-                    (ViewGroup.MarginLayoutParams) btnBack.getLayoutParams();
-            backParams.leftMargin = dp(12) + systemBars.left;
-            backParams.topMargin = dp(12) + systemBars.top;
-            btnBack.setLayoutParams(backParams);
-
-            if (btnSwitchCamera != null) {
-                ViewGroup.MarginLayoutParams switchParams =
-                        (ViewGroup.MarginLayoutParams) btnSwitchCamera.getLayoutParams();
-                switchParams.topMargin = dp(12) + systemBars.top;
-                btnSwitchCamera.setLayoutParams(switchParams);
-            }
-
-            ViewGroup.MarginLayoutParams chipParams =
-                    (ViewGroup.MarginLayoutParams) chipGroupCountdown.getLayoutParams();
-            chipParams.rightMargin = dp(12) + systemBars.right;
-            chipParams.topMargin = dp(12) + systemBars.top;
-            chipGroupCountdown.setLayoutParams(chipParams);
+            topBar.setPadding(dp(16) + systemBars.left, dp(8) + systemBars.top,
+                    dp(16) + systemBars.right, dp(8));
 
             layoutPanel.setPadding(
                     layoutPanel.getPaddingLeft(),
@@ -353,7 +350,7 @@ public class CameraActivity extends AppCompatActivity {
         params.leftMargin = Math.round(rect.left);
         params.topMargin = Math.round(rect.top);
         cellContainer.setLayoutParams(params);
-        cellContainer.setBackgroundColor(Color.parseColor("#1E1E1E"));
+        cellContainer.setBackgroundColor(ContextCompat.getColor(this, R.color.ds_dark_raised));
 
         TextView tvPlaceholder = new TextView(this);
         FrameLayout.LayoutParams phParams = new FrameLayout.LayoutParams(
@@ -362,8 +359,8 @@ public class CameraActivity extends AppCompatActivity {
                 Gravity.CENTER);
         tvPlaceholder.setLayoutParams(phParams);
         tvPlaceholder.setText(String.valueOf(index + 1));
-        tvPlaceholder.setTextColor(Color.parseColor("#88FFFFFF"));
-        tvPlaceholder.setTextSize(22);
+        tvPlaceholder.setTextColor(ContextCompat.getColor(this, R.color.ds_dark_text_tertiary));
+        tvPlaceholder.setTextSize(28);
         tvPlaceholder.setTypeface(null, Typeface.BOLD);
 
         ImageView ivCaptured = new ImageView(this);
@@ -433,8 +430,8 @@ public class CameraActivity extends AppCompatActivity {
             border.setColor(Color.TRANSPARENT);
             border.setStroke(
                     dp(isActive ? 3 : 1),
-                    isActive ? ContextCompat.getColor(this, R.color.coral_pink)
-                            : Color.parseColor("#66FFFFFF"));
+                    isActive ? ContextCompat.getColor(this, R.color.ds_accent)
+                            : ContextCompat.getColor(this, R.color.ds_dark_outline));
             holder.borderView.setBackground(border);
             holder.borderView.bringToFront();
         }
@@ -480,10 +477,14 @@ public class CameraActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> navigateBack());
-        if (btnSwitchCamera != null) {
-            btnSwitchCamera.setOnClickListener(v -> switchCameraLens());
-        }
-        btnCapture.setOnClickListener(v -> startCaptureSequence());
+        btnCapture.setOnClickListener(v -> {
+            haptic(v, android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            startCaptureSequence();
+        });
+        btnSwitchCamera.setOnClickListener(v -> {
+            v.animate().rotationBy(180f).setDuration(280).start();
+            switchCameraLens();
+        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -598,52 +599,98 @@ public class CameraActivity extends AppCompatActivity {
     // ================= Effect selection =================
 
     private void setupEffectChips() {
-        for (FaceEffect effect : FaceEffect.values()) {
-            Chip chip = new Chip(this);
-            chip.setId(View.generateViewId());
-            chip.setText(effect.getLabel());
-            chip.setCheckable(true);
-            chip.setCheckedIconVisible(false);
-            chip.setTag(effect);
-            chip.setChecked(effect == FaceEffect.NONE);
-            chipGroupEffects.addView(chip);
+        effectAdapter = new EffectPickerAdapter(this::onEffectSelected);
+        rvEffects.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        rvEffects.setItemAnimator(null);
+        rvEffects.setAdapter(effectAdapter);
+        tabEffectsAll.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.ALL));
+        tabEffectsAccessory.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.ACCESSORY));
+        tabEffectsWarp.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.WARP));
+        updateEffectTabs();
+    }
+
+    private void selectEffectCategory(@NonNull EffectPickerAdapter.Category category) {
+        if (capturing || composingCollage) {
+            return;
         }
-        chipGroupEffects.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.isEmpty()) return;
-            View chip = group.findViewById(checkedIds.get(0));
-            if (chip != null && chip.getTag() instanceof FaceEffect) {
-                onEffectSelected((FaceEffect) chip.getTag());
-            }
-        });
+        effectAdapter.setCategory(category);
+        updateEffectTabs();
+        int pos = effectAdapter.positionOf(currentEffect);
+        rvEffects.scrollToPosition(Math.max(0, pos));
+    }
+
+    private void updateEffectTabs() {
+        EffectPickerAdapter.Category c = effectAdapter.getCategory();
+        tabEffectsAll.setSelected(c == EffectPickerAdapter.Category.ALL);
+        tabEffectsAccessory.setSelected(c == EffectPickerAdapter.Category.ACCESSORY);
+        tabEffectsWarp.setSelected(c == EffectPickerAdapter.Category.WARP);
     }
 
     private void updateEffectChipsAvailability() {
         boolean landmarksAvailable = liveEngine.getState() != EngineStateMachine.State.FAILED;
-        for (int i = 0; i < chipGroupEffects.getChildCount(); i++) {
-            View chip = chipGroupEffects.getChildAt(i);
-            boolean isNone = chip.getTag() == FaceEffect.NONE;
-            chip.setEnabled(!capturing && !composingCollage && (isNone || landmarksAvailable));
-        }
+        effectAdapter.setAvailability(landmarksAvailable, !capturing && !composingCollage);
+        boolean tabsEnabled = !capturing && !composingCollage;
+        tabEffectsAll.setEnabled(tabsEnabled);
+        tabEffectsAccessory.setEnabled(tabsEnabled);
+        tabEffectsWarp.setEnabled(tabsEnabled);
         if (!landmarksAvailable && currentEffect != FaceEffect.NONE) {
             selectEffectChip(FaceEffect.NONE);
         }
     }
 
+    /** Selects an effect programmatically (same path as a tap on its thumbnail). */
     private void selectEffectChip(FaceEffect effect) {
-        for (int i = 0; i < chipGroupEffects.getChildCount(); i++) {
-            View chip = chipGroupEffects.getChildAt(i);
-            if (chip.getTag() == effect && chip instanceof Chip) {
-                ((Chip) chip).setChecked(true);
-            }
+        effectAdapter.setSelected(effect);
+        onEffectSelected(effect);
+    }
+
+    /** Smoothly scrolls the carousel so the selected effect sits in the middle. */
+    private void centerEffect(@NonNull FaceEffect effect) {
+        int pos = effectAdapter.positionOf(effect);
+        RecyclerView.LayoutManager lm = rvEffects.getLayoutManager();
+        if (pos < 0 || lm == null) {
+            return;
         }
+        androidx.recyclerview.widget.LinearSmoothScroller scroller =
+                new androidx.recyclerview.widget.LinearSmoothScroller(this) {
+                    @Override
+                    public int calculateDtToFit(int viewStart, int viewEnd, int boxStart, int boxEnd,
+                                                int snapPreference) {
+                        return (boxStart + (boxEnd - boxStart) / 2) - (viewStart + (viewEnd - viewStart) / 2);
+                    }
+                };
+        scroller.setTargetPosition(pos);
+        lm.startSmoothScroll(scroller);
+    }
+
+    /** Shows the selected effect's name over the preview for a moment. */
+    private void flashEffectName(@NonNull FaceEffect effect) {
+        tvEffectName.animate().cancel();
+        if (effect == FaceEffect.NONE) {
+            tvEffectName.setAlpha(0f);
+            return;
+        }
+        tvEffectName.setText(effect.getLabel());
+        tvEffectName.setAlpha(0f);
+        tvEffectName.setTranslationY(dp(8));
+        tvEffectName.animate().alpha(1f).translationY(0).setDuration(180)
+                .withEndAction(() -> tvEffectName.animate().alpha(0f).setStartDelay(900)
+                        .setDuration(260).start())
+                .start();
     }
 
     private void onEffectSelected(@NonNull FaceEffect effect) {
         if (capturing || composingCollage) {
-            selectEffectChip(currentEffect);
+            effectAdapter.setSelected(currentEffect);
             return;
         }
+        boolean changed = effect != currentEffect;
         currentEffect = effect;
+        if (changed) {
+            flashEffectName(effect);
+            centerEffect(effect);
+            haptic(rvEffects, android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        }
         if (gpuProcessor != null) {
             gpuProcessor.setEffect(effect, 1f);
         }
@@ -928,7 +975,7 @@ public class CameraActivity extends AppCompatActivity {
             return;
         }
         tvCountdown.setVisibility(View.VISIBLE);
-        tvCountdown.setText(String.valueOf(countdownSeconds));
+        showCountdownValue(String.valueOf(countdownSeconds));
 
         if (countdownTimer != null) {
             countdownTimer.cancel();
@@ -937,12 +984,16 @@ public class CameraActivity extends AppCompatActivity {
                 new CountdownTimer.Callback() {
                     @Override
                     public void onTick(int secondsRemaining) {
-                        tvCountdown.setText(String.valueOf(Math.max(1, secondsRemaining)));
+                        String value = String.valueOf(Math.max(1, secondsRemaining));
+                        if (!value.contentEquals(tvCountdown.getText())) {
+                            showCountdownValue(value);
+                        }
                     }
 
                     @Override
                     public void onFinishCountdown() {
-                        tvCountdown.setText("Chụp!");
+                        showCountdownValue("Chụp!");
+                        playCaptureFlash();
                         if (SharedPrefManager.getInstance(CameraActivity.this).isHapticFeedbackEnabled()) {
                             previewView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                         }
@@ -950,6 +1001,32 @@ public class CameraActivity extends AppCompatActivity {
                     }
                 });
         countdownTimer.start();
+    }
+
+    /** Haptic tick, only when the user has haptic feedback enabled in Settings. */
+    private void haptic(@NonNull View v, int type) {
+        if (SharedPrefManager.getInstance(this).isHapticFeedbackEnabled()) {
+            v.performHapticFeedback(type);
+        }
+    }
+
+    /** Countdown number pops in (scale + fade) on every change. */
+    private void showCountdownValue(@NonNull String value) {
+        tvCountdown.animate().cancel();
+        tvCountdown.setText(value);
+        tvCountdown.setTextSize(value.length() > 2 ? 64 : 112);
+        tvCountdown.setScaleX(1.45f);
+        tvCountdown.setScaleY(1.45f);
+        tvCountdown.setAlpha(0f);
+        tvCountdown.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    /** Short white flash over the stage when the shutter fires. */
+    private void playCaptureFlash() {
+        flashView.animate().cancel();
+        flashView.setAlpha(0.85f);
+        flashView.animate().alpha(0f).setDuration(320).start();
     }
 
     private void captureOneShot() {
@@ -1188,13 +1265,14 @@ public class CameraActivity extends AppCompatActivity {
             btnSwitchCamera.setAlpha(enabled ? 1f : 0.5f);
         }
         btnCapture.setAlpha(enabled ? 1f : 0.5f);
-        rvLayouts.setAlpha(enabled ? 1f : 0.5f);
+        rvLayouts.setAlpha(enabled ? 1f : 0.4f);
+        rvLayouts.setEnabled(enabled);
 
         chipGroupCountdown.setAlpha(enabled ? 1f : 0.5f);
         for (int i = 0; i < chipGroupCountdown.getChildCount(); i++) {
             chipGroupCountdown.getChildAt(i).setEnabled(enabled);
         }
-        chipGroupEffects.setAlpha(enabled ? 1f : 0.5f);
+        effectTabs.setAlpha(enabled ? 1f : 0.5f);
         updateEffectChipsAvailability();
 
         // Keep tracking faces during the countdown when an effect is on, so the preview keeps

@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.member;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import com.example.photoboothstudio.utils.RoleManager;
 
 import android.content.Intent;
@@ -9,7 +10,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -50,7 +50,7 @@ public class ProfileActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!RoleManager.requireMember(this)) return;
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_profile);
 
         // Xử lý Edge-to-Edge: Kéo dài chiều cao + nền trắng của BottomNavigation xuống tận đáy màn hình
