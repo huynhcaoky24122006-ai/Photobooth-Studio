@@ -3,15 +3,12 @@ const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
-
 // ======================================================
 // 1. KHỞI TẠO FIREBASE ADMIN
 // ======================================================
-
 admin.initializeApp();
 
 const db = admin.firestore();
-
 const REGION = "us-central1";
 
 // ======================================================
@@ -20,7 +17,7 @@ const REGION = "us-central1";
 
 // Credentials live in Firebase Secret Manager, never in source:
 //   firebase functions:secrets:set GMAIL_USER
-//   firebase functions:secrets:set GMAIL_APP_PASSWORD
+//   firebase functions:secrets:set GMAIL_APP_PASSWORDs
 // Only functions that list them in `secrets` can read them, at runtime.
 const GMAIL_USER = defineSecret("GMAIL_USER");
 const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
