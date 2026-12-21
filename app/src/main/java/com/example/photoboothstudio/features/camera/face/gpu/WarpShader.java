@@ -7,8 +7,11 @@ package com.example.photoboothstudio.features.camera.face.gpu;
  */
 final class WarpShader {
 
-    /** 3 faces × 2 eye regions. */
-    static final int MAX_REGIONS = 6;
+    /**
+     * 3 faces × 3 regions (Big Eyes & Big Mouth). Uniform use: 9 vec4 + 9 vec3 + mat4 + 3 ≈ 25
+     * vectors, below the 256+ fragment uniform vectors of current mobile GPUs (Adreno 730: 256+).
+     */
+    static final int MAX_REGIONS = 9;
 
     static final String VERTEX =
             "attribute vec4 aPosition;\n"

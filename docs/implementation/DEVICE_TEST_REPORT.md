@@ -10,7 +10,7 @@
 | Date | 2026-12-21, 11:25–12:21 (UTC+7) |
 | Camera | front camera (app default); a real person in front of it |
 
-Status legend: PASS = verified on this device with the evidence given; PARTIAL; FAIL; NOT RUN.
+Status legend: PASS (tested on this device and passed), FAIL, BLOCKED, NOT TESTED. Sections A–D were run on 2026-12-21 11:25–12:21 with the build that is now HEAD `f798cf7` (before the combined effect).
 
 ## A. Model / engine (Task 1, K1)
 
@@ -48,7 +48,7 @@ Before fix K8, **all accessory effects failed on the device** (nothing drawn) an
 | Memory (PSS during preview + effects) | 241.7 MB total, native heap 104.8 MB, graphics 6.2 MB |
 | Model init | IMAGE 156–202 ms, LIVE 222–296 ms |
 
-A prolonged-session memory trend has **NOT RUN** (single snapshot only).
+A prolonged-session memory trend is **NOT TESTED** (single snapshot only).
 
 ## D. Capture with effects (Task 7)
 
@@ -56,9 +56,43 @@ A prolonged-session memory trend has **NOT RUN** (single snapshot only).
 |---|---|---|
 | Capture with Big Eyes → Editor | **PASS** | `Photo effect BIG_EYES: APPLIED, faces=1, 224 ms` and `… 86 ms`; Editor shows the photo, orientation correct |
 | Capture with Glasses → Editor | **PASS** | `Photo effect GLASSES: APPLIED, faces=1, 51 ms`; glasses on the eyes in the captured photo |
-| Capture with effect but no face → original kept | **NOT RUN** on device (a face stayed in view during the 40 s wait). Covered by JVM test `noFace_returnsNoBitmapSoOriginalIsUsed` |
+| Capture with effect but no face → original kept | **NOT TESTED** (a face stayed in view during the 40 s wait). JVM test `noFace_returnsNoBitmapSoOriginalIsUsed` only |
 | Effect failure → original kept, no crash | JVM only (`detectorFailure_isCaughtAndOriginalUntouched`); not reproducible on device on demand |
-| 2×2 / Strip 3 collage with effects | **NOT RUN** |
-| Editor → Result → save to gallery | **NOT RUN** |
-| Back camera, camera switch | **NOT RUN** |
-| Multi-face placement | PARTIAL: `tracks=2` logged with two people; no controlled screenshot of both faces carrying an effect yet |
+| 2×2 / Strip 3 collage with effects | **NOT TESTED** |
+| Editor → Result → save to gallery | **NOT TESTED** |
+| Back camera, camera switch | **NOT TESTED** |
+| Multi-face placement | **NOT TESTED** as a controlled test (`tracks=2` was logged once with two people; no screenshot of both faces carrying an effect) |
+
+## E. Pending tests for the current build (combined effect) — all NOT TESTED
+
+The phone was not connected while the combined effect was implemented (`adb devices` empty). Nothing below has been run.
+
+| # | Test | Status |
+|---|---|---|
+| E1 | Install current debug APK (`adb -s 26ae34af install -r`) | NOT TESTED |
+| E2 | Real-model instrumented suite incl. combined effect on the portrait (6 tests) | NOT TESTED |
+| E3 | Live Big Eyes & Big Mouth on one face (eyes + mouth enlarged at once, `warpFrames`) | NOT TESTED |
+| E4 | Photo Big Mouth (several expressions) | NOT TESTED |
+| E5 | Photo Big Eyes & Big Mouth | NOT TESTED |
+| E6 | Capture with no face (original kept, Editor/Gallery OK) | NOT TESTED |
+| E7 | Two real people, combined effect on both, move/swap positions | NOT TESTED |
+| E8 | Back camera, switch front↔back ×5 | NOT TESTED |
+| E9 | Strip 3 and 2×2 with effects → Editor → Result → Gallery | NOT TESTED |
+| E10 | 10-minute soak (memory, threads, fps, crashes) | NOT TESTED |
+| E11 | Lifecycle: home/resume, leave and reopen camera ×5, rotate | NOT TESTED |
+| E12 | GPU fallback | BLOCKED (cannot force GPU failure without adding a test hook) |
+
+## F. Checklist for the owner (in order, about 30 minutes)
+
+1. Plug in the phone, unlock it, keep the screen on. Tap **Install** when ColorOS asks.
+2. Tell Claude "phone ready". Claude installs both APKs and runs E2 (no interaction needed).
+3. Open the Camera screen (front camera) with **one person** in frame. Claude switches effects and takes screenshots (E3). Then 3 captures: Big Mouth with mouth closed, Big Mouth with a big smile, Big Eyes & Big Mouth (E4, E5).
+4. **Point the camera at a wall** (no face) for one capture with an effect on (E6).
+5. **Two people** in frame, side by side, then swap places (E7).
+6. Claude taps the switch-camera button: point the **back camera** at a face, then switch back and forth 5 times (E8).
+7. Choose **Strip 3**, take the 3 shots with Big Eyes & Big Mouth on, then Editor → Xong → Result → save to the gallery. Repeat with **2×2** (E9). Open the Gallery and check the image.
+8. Leave the phone on the Camera screen with a face in view (or propped up) for **10 minutes** while Claude runs the soak script (E10).
+9. Press Home, reopen the app, leave and reopen the camera a few times, rotate the phone once (E11).
+
+Soak command (Claude runs it):
+`bash <scratchpad>/soak.sh 10 <scratchpad>/soak` → memory CSV every 30 s, FaceFx-Perf log, crash buffer.

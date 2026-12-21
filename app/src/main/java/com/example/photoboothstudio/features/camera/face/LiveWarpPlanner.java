@@ -66,9 +66,13 @@ public final class LiveWarpPlanner {
         for (FaceTracker.TrackedFace face : frame.faces) {
             FaceGeometry g = FaceGeometry.from(face.mesh.transformed(m));
             List<WarpRegion> regions = WarpRegionFactory.regionsFor(effect, g, intensity);
+            if (plan.count + regions.size() > max) {
+                // All regions of a face or none: never eyes without the mouth (or vice versa).
+                return;
+            }
             for (WarpRegion r : regions) {
-                if (plan.count >= max || r.strength <= 0f) {
-                    return;
+                if (r.strength <= 0f) {
+                    continue;
                 }
                 int i = plan.count;
                 plan.geom[i * 4] = r.centerX;

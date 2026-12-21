@@ -139,7 +139,7 @@ public class PhotoFaceEffectProcessorTest {
 
     @Test
     public void warpEffects_produceNewBitmapAndKeepOriginal() {
-        for (FaceEffect e : new FaceEffect[]{FaceEffect.BIG_EYES, FaceEffect.BIG_MOUTH}) {
+        for (FaceEffect e : new FaceEffect[]{FaceEffect.BIG_EYES, FaceEffect.BIG_MOUTH, FaceEffect.BIG_EYES_MOUTH}) {
             FakeDetector d = new FakeDetector();
             d.faces = Collections.singletonList(normalizedFace());
             PhotoFaceEffectProcessor p = new PhotoFaceEffectProcessor(d, new AccessoryRenderer(ctx));

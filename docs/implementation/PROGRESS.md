@@ -1,36 +1,31 @@
-# Progress (Task 1–8 rebuild)
+# Progress (Task 1–8 rebuild + Big Eyes & Big Mouth)
 
-Last update: 2026-12-21 12:25. Branch `rebuild/face-effects-task-1-8`, HEAD `bc26012`. **Nothing committed or pushed.** Note: some new files appear staged in the index (not done by Claude, probably the IDE); the index was left untouched.
+Last update: 2026-12-21.
 
-## Last gate
+## Git state (verified locally)
 
-`.\gradlew.bat clean testDebugUnitTest assembleDebug lintDebug assembleDebugAndroidTest --continue` → **exit 0**, 2 m 39 s
-- Unit tests **114/114** (49 baseline + 65 new)
-- Lint **0 errors**, 397 warnings (baseline 392)
-- `app-debug.apk` 151,372,236 B (debug)
+| Item | Value |
+|---|---|
+| Branch | `rebuild/face-effects-task-1-8` |
+| HEAD | `f798cf7` "Rebuild" (`f798cf709f309b4ad0300421ed7b92b97c70bba8`), on `origin/rebuild/face-effects-task-1-8` (pushed by the owner) |
+| Uncommitted on top of HEAD | combined effect: `FaceEffect`, `WarpRegion`, `WarpRegionFactory`, `LiveWarpPlanner`, `gpu/WarpShader`; tests `CombinedFaceEffectTest`, `gpu/WarpShaderAccess`, `PhotoFaceEffectProcessorTest`; these docs. `.idea/misc.xml` is modified by the IDE (not touched by Claude) |
+| Commits / pushes by Claude | none |
 
-## Today's fixes (verified on OPPO CPH2521)
+## Last gate (after the combined effect)
 
-1. **K1 photo-model SIGBUS.** Root cause reproduced: concurrent creation via `setModelAssetPath`. Fix: private direct model buffer per engine. 18/18 on-device tests, 10/10 cold starts, 0 crashes.
-2. **K8 face mapped off the preview** (accessories invisible, live warp never engaged). The CameraX sensor→buffer translation is wrong with output rotation enabled. Fix: anchor the crop-rect centre to the target centre. All 5 effects now verified live with a real person.
+`.\gradlew.bat clean testDebugUnitTest assembleDebug lintDebug assembleDebugAndroidTest --continue` → **exit 0**
+- Unit tests **127/127** (0 failures), including 13 new in `CombinedFaceEffectTest`
+- Lint **0 errors**, 397 warnings (unchanged)
+- `app/build/outputs/apk/debug/app-debug.apk` 151,372,236 B; test APK 1,594,470 B
+- `assembleRelease` (measurement only, config unchanged): `app-release-unsigned.apk` 144,103,808 B
 
-## Status by task
+## Done this session (no device)
 
-See TASK_REPORT.md.
+1. **Big Eyes & Big Mouth** (`BIG_EYES_MOUTH`, chip "Mắt & miệng to"). Live GPU, photo CPU, collage and editor all use the same `isWarp()` + `WarpRegionFactory` path, so no new pipeline. Details in TASK_REPORT.md.
+2. APK size measured per ABI, with a recommendation (TASK_REPORT.md §Task 8 APK).
+3. Lifecycle code review (no blocking release on the main thread; engines closed on their own executors).
+4. Soak script prepared (`soak.sh` in the session scratchpad; commands in DEVICE_TEST_REPORT.md).
 
-## Still to do on device (needs a person at the phone)
+## Waiting for the device
 
-- Capture with an effect while **no face** is in view (original must be kept)
-- Two faces at once, each with its own effect (controlled screenshot)
-- 2×2 and Strip 3 collage with effects → Editor → Result → save to gallery
-- Back camera and camera switch
-- Long session (10+ min) memory trend
-
-## Commands
-
-```
-adb -s 26ae34af install -r app\build\outputs\apk\debug\app-debug.apk
-adb -s 26ae34af install -r -t app\build\outputs\apk\androidTest\debug\app-debug-androidTest.apk
-adb -s 26ae34af shell am instrument -w -e class com.example.photoboothstudio.FaceLandmarkerRealModelInstrumentedTest com.example.photoboothstudio.test/androidx.test.runner.AndroidJUnitRunner
-```
-Never use `connectedAndroidTest` (it uninstalls the app).
+The phone was not connected during this session (`adb devices` empty). The combined effect and the build above are **not installed or tested on the phone yet**. The ordered checklist is in DEVICE_TEST_REPORT.md §F.

@@ -13,7 +13,9 @@ public enum FaceEffect {
     CAT_EARS("Tai mèo"),
     FROG_HAT("Mũ ếch"),
     BIG_EYES("Mắt to"),
-    BIG_MOUTH("Miệng to");
+    BIG_MOUTH("Miệng to"),
+    /** Both eyes and the mouth of every face, enlarged in one pass (non-overlapping regions). */
+    BIG_EYES_MOUTH("Mắt & miệng to");
 
     private final String label;
 
@@ -30,6 +32,6 @@ public enum FaceEffect {
     }
 
     public boolean isWarp() {
-        return this == BIG_EYES || this == BIG_MOUTH;
+        return this == BIG_EYES || this == BIG_MOUTH || this == BIG_EYES_MOUTH;
     }
 }

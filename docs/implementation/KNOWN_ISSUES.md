@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Last update: 2026-12-21 12:20, device OPPO CPH2521 (`26ae34af`), Android 16.
+Last update: 2026-12-21. Git: branch `rebuild/face-effects-task-1-8`, HEAD `f798cf7` + uncommitted combined-effect changes. Device OPPO CPH2521 (`26ae34af`), Android 16.
 
 ## Resolved (with device evidence)
 
@@ -46,9 +46,12 @@ The temporary experiment class was deleted after the run; its logs are in the se
 | ID | Severity | Issue | Evidence | Status / next step |
 |---|---|---|---|---|
 | K2 | Medium | APK grows from 55.6 MB to ~151 MB (MediaPipe native libraries for every ABI) | `app-debug.apk` size | Owner decision: ABI splits / App Bundle |
-| K3 | Medium | Live Big Eyes/Big Mouth need the GPU `CameraEffect`. If GPU init or binding fails, the camera rebinds without it and the live warp is unavailable (accessories and photo effects still work) | `CameraActivity.bindGroup` fallback | By design. The fallback path has not been exercised on a device (GPU init succeeded every time) |
+| K3 | Medium | Live warps (Big Eyes, Big Mouth, Big Eyes & Big Mouth) need the GPU `CameraEffect`. There is **no CPU live-preview fallback**: if GPU init or binding fails, the camera rebinds without the effect, shows a toast, and the live warp is unavailable. Accessories and **photo** warps (CPU) still work | `CameraActivity.bindGroup` / `disableGpuEffect` | By design. Fallback **NOT TESTED** on device (GPU init succeeded every time; no test hook to force failure) |
 | K4 | Low | Live warp uses landmarks from an earlier analysis frame; landmarks older than 300 ms → unwarped frame | `LiveWarpPlanner.MAX_LANDMARK_AGE_MS` | By design |
-| K5 | Low | At most 3 faces; GPU warp at most 6 regions | config / shader | By design |
+| K5 | Low | At most 3 faces; GPU warp at most 9 regions (3 faces × eyes + mouth). Planner is all-or-nothing per face | config / `WarpShader.MAX_REGIONS` | By design |
+| K11 | Low | Big Eyes & Big Mouth: when the mouth ellipse would touch an eye ellipse (very open mouth, squashed/near-profile face), the mouth region is shrunk (×0.9 steps), then the eyes; if they still touch, the mouth is skipped for that frame, so the mouth enlargement can look weaker or flicker in extreme poses | `WarpRegionFactory.combined`, `CombinedFaceEffectTest` | Deliberate (no overlapping deformation). Device appearance **NOT TESTED** |
+| K12 | Info | The fragment shader uses ~25 uniform vectors (9 vec4 + 9 vec3 + mat4 + 3); the GLES 2.0 minimum is 16, but current GPUs (Adreno 730 and similar) provide ≥ 256. A GPU below the shader's needs fails program link, which triggers the K3 fallback | `WarpShader` | Accepted |
+| K13 | Medium | Untested areas: combined effect on device, photo Big Mouth, no-face capture, 2 real faces, back camera / switching, Strip 3 / 2×2 → Editor → Result → Gallery, 10-min soak, GPU fallback, activity re-creation (rotation; `CameraActivity` has no fixed orientation) | DEVICE_TEST_REPORT.md | Pending device session |
 | K6 | Low | `features/camera/FaceAnalyzer.java` is unused | grep | Left for the owner to delete |
 | K7 | Info | Robolectric cannot load MediaPipe native code; real inference is verified only by the instrumented test and on device | — | — |
 | K9 | Low (pre-existing UX) | Framing hint says "Dịch lên trên" (move up) even when the face is centred in the square preview. The thresholds in `FaceOverlayView` (`TARGET_CENTER_Y = 0.40`, …) are unchanged from the baseline and tuned for a preview partly covered by the bottom panel | screenshots e_glasses3, cat3, frog4 | Not changed (outside the face-effect scope); owner may retune |

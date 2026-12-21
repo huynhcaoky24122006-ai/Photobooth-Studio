@@ -53,6 +53,56 @@ public final class WarpRegion {
         return Math.max(radiusX, radiusY);
     }
 
+    /** True when (x, y) lies strictly inside the ellipse (where the warp changes pixels). */
+    public boolean contains(float x, float y) {
+        float dx = x - centerX;
+        float dy = y - centerY;
+        float cos = (float) Math.cos(angle);
+        float sin = (float) Math.sin(angle);
+        float lx = (dx * cos + dy * sin) / radiusX;
+        float ly = (-dx * sin + dy * cos) / radiusY;
+        return lx * lx + ly * ly < 1f;
+    }
+
+    /** Same centre, angle and strength; both radii multiplied by {@code factor} (> 0). */
+    public WarpRegion withRadiusScale(float factor) {
+        return new WarpRegion(centerX, centerY, radiusX * factor, radiusY * factor, angle, strength);
+    }
+
+    /**
+     * Conservative overlap test between two (rotated) ellipses. Two convex regions intersect only
+     * if a boundary point of one lies inside the other or one contains the other's centre. The
+     * boundaries are sampled densely on a 3 % inflated ellipse, so near-misses count as overlaps.
+     */
+    public boolean overlaps(WarpRegion o) {
+        float reach = boundingRadius() + o.boundingRadius();
+        if (Math.hypot(centerX - o.centerX, centerY - o.centerY) >= reach * 1.03f) {
+            return false;
+        }
+        if (contains(o.centerX, o.centerY) || o.contains(centerX, centerY)) {
+            return true;
+        }
+        return boundaryTouches(this, o) || boundaryTouches(o, this);
+    }
+
+    private static boolean boundaryTouches(WarpRegion a, WarpRegion b) {
+        final int samples = 96;
+        final float inflate = 1.03f;
+        float cos = (float) Math.cos(a.angle);
+        float sin = (float) Math.sin(a.angle);
+        for (int i = 0; i < samples; i++) {
+            double t = 2 * Math.PI * i / samples;
+            float ex = (float) (a.radiusX * inflate * Math.cos(t));
+            float ey = (float) (a.radiusY * inflate * Math.sin(t));
+            float x = a.centerX + ex * cos - ey * sin;
+            float y = a.centerY + ex * sin + ey * cos;
+            if (b.contains(x, y)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Writes the source position for output point (x, y) into {@code out[0..1]}.
      * Returns {@code false} (and leaves out unchanged) when the point is outside the region.
