@@ -1,0 +1,88 @@
+package com.example.photoboothstudio.features.camera.face;
+
+/**
+ * One bounded elliptical magnification region (Task 4/5).
+ *
+ * <p>For an output point {@code p} inside the ellipse the source sample is
+ * {@code c + (p - c) * (1 - strength * (1 - t²)²)} where {@code t} is the normalized elliptical
+ * distance (0 at the centre, 1 on the border). The factor is 1 on the border, so the deformation is
+ * continuous and leaves everything outside the ellipse untouched. For {@code strength < 1} the
+ * mapping is monotonic along every ray (no fold-over); strength is clamped to
+ * {@link #MAX_STRENGTH}.</p>
+ *
+ * <p>Pure Java: the CPU photo warp and the GPU shader use exactly this formula.</p>
+ */
+public final class WarpRegion {
+
+    public static final float MAX_STRENGTH = 0.6f;
+
+    public final float centerX;
+    public final float centerY;
+    /** Semi-axis along the rotated x axis. */
+    public final float radiusX;
+    /** Semi-axis along the rotated y axis. */
+    public final float radiusY;
+    /** Rotation of the ellipse in radians (head roll). */
+    public final float angle;
+    public final float strength;
+
+    public WarpRegion(float centerX, float centerY, float radiusX, float radiusY, float angle,
+                      float strength) {
+        if (!Float.isFinite(centerX) || !Float.isFinite(centerY) || !Float.isFinite(angle)
+                || !(radiusX > 0f) || !(radiusY > 0f) || !Float.isFinite(radiusX)
+                || !Float.isFinite(radiusY)) {
+            throw new IllegalArgumentException("invalid warp region");
+        }
+        this.centerX = centerX;
+        this.centerY = centerY;
+        this.radiusX = radiusX;
+        this.radiusY = radiusY;
+        this.angle = angle;
+        this.strength = clampStrength(strength);
+    }
+
+    public static float clampStrength(float s) {
+        if (!Float.isFinite(s) || s <= 0f) {
+            return 0f;
+        }
+        return Math.min(s, MAX_STRENGTH);
+    }
+
+    /** Radius of the circle enclosing the ellipse. */
+    public float boundingRadius() {
+        return Math.max(radiusX, radiusY);
+    }
+
+    /**
+     * Writes the source position for output point (x, y) into {@code out[0..1]}.
+     * Returns {@code false} (and leaves out unchanged) when the point is outside the region.
+     */
+    public boolean sourceFor(float x, float y, float[] out) {
+        float dx = x - centerX;
+        float dy = y - centerY;
+        float cos = (float) Math.cos(angle);
+        float sin = (float) Math.sin(angle);
+        float lx = (dx * cos + dy * sin) / radiusX;
+        float ly = (-dx * sin + dy * cos) / radiusY;
+        float t2 = lx * lx + ly * ly;
+        if (t2 >= 1f) {
+            return false;
+        }
+        float k = 1f - t2;
+        float factor = 1f - strength * k * k;
+        out[0] = centerX + dx * factor;
+        out[1] = centerY + dy * factor;
+        return true;
+    }
+
+    /** Returns a copy with geometry transformed into another space (strength unchanged). */
+    public WarpRegion transformed(Mat3 m) {
+        float cx = m.mapX(centerX, centerY);
+        float cy = m.mapY(centerX, centerY);
+        float s = m.meanScale();
+        // Map the ellipse x-axis direction to recover the new angle.
+        float ax = m.mapX(centerX + (float) Math.cos(angle), centerY + (float) Math.sin(angle)) - cx;
+        float ay = m.mapY(centerX + (float) Math.cos(angle), centerY + (float) Math.sin(angle)) - cy;
+        return new WarpRegion(cx, cy, radiusX * s, radiusY * s, (float) Math.atan2(ay, ax), strength);
+    }
+}

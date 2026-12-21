@@ -17,6 +17,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Log;
 
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.models.LayoutConfig;
@@ -36,6 +37,7 @@ import java.util.List;
  */
 public final class CameraUtils {
 
+    private static final String TAG = "CameraUtils";
     private static final String CACHE_FOLDER = "photobooth";
     private static final int MAX_DECODE_SIZE = 2048;
 
@@ -320,8 +322,11 @@ public final class CameraUtils {
         Bitmap scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true);
         int x = Math.max(0, (scaledWidth - targetWidth) / 2);
         int y = Math.max(0, (scaledHeight - targetHeight) / 2);
-        Bitmap cropped = Bitmap.createBitmap(scaled, x, y, targetWidth, targetHeight);
-        if (cropped != scaled) {
+        Bitmap cropped = Bitmap.createBitmap(scaled, x, y,
+                Math.min(targetWidth, scaledWidth - x), Math.min(targetHeight, scaledHeight - y));
+        // createScaledBitmap() returns the caller's bitmap itself when no scaling is needed and
+        // the source is immutable: never recycle the caller's bitmap here.
+        if (cropped != scaled && scaled != source) {
             scaled.recycle();
         }
         return cropped;
@@ -340,9 +345,13 @@ public final class CameraUtils {
         }
         File file = new File(dir, name + ".png");
         try (OutputStream out = new FileOutputStream(file)) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                Log.e(TAG, "PNG compress failed for " + file.getName());
+                return null;
+            }
             return file.getAbsolutePath();
         } catch (IOException e) {
+            Log.e(TAG, "Cannot write " + file.getName(), e);
             return null;
         }
     }
@@ -366,9 +375,13 @@ public final class CameraUtils {
         }
         File file = new File(dir, name + ".jpg");
         try (OutputStream out = new FileOutputStream(file)) {
-            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out);
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) {
+                Log.e(TAG, "JPEG compress failed for " + file.getName());
+                return null;
+            }
             return file.getAbsolutePath();
         } catch (IOException e) {
+            Log.e(TAG, "Cannot write " + file.getName(), e);
             return null;
         }
     }

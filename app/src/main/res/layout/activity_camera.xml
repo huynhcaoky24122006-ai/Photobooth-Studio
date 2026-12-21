@@ -33,6 +33,13 @@
             android:layout_height="0dp"
             android:visibility="invisible" />
 
+        <!-- Lớp vẽ phụ kiện khuôn mặt (kính, tai mèo, mũ ếch) theo landmark MediaPipe -->
+        <com.example.photoboothstudio.features.camera.face.FaceEffectOverlayView
+            android:id="@+id/faceEffectOverlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="invisible" />
+
     </FrameLayout>
 
     <!-- Nút quay lại -->
@@ -169,6 +176,22 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:scrollbars="none">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupEffects"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true" />
+
+        </HorizontalScrollView>
 
         <TextView
             android:layout_width="wrap_content"
