@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vector redraw of img_calendar.png (111x110, kept as is): same flat calendar, sharp at any size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#CFD8DC"
+        android:pathData="M8,9h32a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#F44336"
+        android:pathData="M8,9h32a4,4 0,0 1,4 4v6h-40v-6a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#B71C1C"
+        android:pathData="M15,14.5a2.2,2.2 0,1 0,0.01 0z M33,14.5a2.2,2.2 0,1 0,0.01 0z" />
+    <path android:fillColor="#B0BEC5"
+        android:pathData="M13.6,4.5a1.6,1.6 0,0 1,3.2 0v10.3a1.6,1.6 0,0 1,-3.2 0z M31.4,4.5a1.6,1.6 0,0 1,3.2 0v10.3a1.6,1.6 0,0 1,-3.2 0z" />
+    <path android:fillColor="#90A4AE"
+        android:pathData="M10,23h5v4.4h-5z M17.7,23h5v4.4h-5z M25.3,23h5v4.4h-5z M33,23h5v4.4h-5z M10,29.8h5v4.4h-5z M17.7,29.8h5v4.4h-5z M25.3,29.8h5v4.4h-5z M33,29.8h5v4.4h-5z M10,36.6h5v4.4h-5z M17.7,36.6h5v4.4h-5z M25.3,36.6h5v4.4h-5z M33,36.6h5v4.4h-5z" />
+</vector>

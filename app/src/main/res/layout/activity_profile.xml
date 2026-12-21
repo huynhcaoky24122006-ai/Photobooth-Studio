@@ -107,7 +107,7 @@
                         android:layout_width="68dp"
                         android:layout_height="68dp"
                         android:contentDescription="Coins Icon"
-                        android:src="@drawable/img_coin" />
+                        android:src="@drawable/ic_coin" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -153,7 +153,7 @@
                         android:layout_width="68dp"
                         android:layout_height="68dp"
                         android:contentDescription="Calendar Icon"
-                        android:src="@drawable/img_calendar" />
+                        android:src="@drawable/ic_calendar" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -193,7 +193,7 @@
                                 android:layout_height="18dp"
                                 android:layout_marginEnd="6dp"
                                 android:contentDescription="Coin"
-                                android:src="@drawable/img_coin" />
+                                android:src="@drawable/ic_coin" />
 
                             <TextView
                                 android:layout_width="wrap_content"

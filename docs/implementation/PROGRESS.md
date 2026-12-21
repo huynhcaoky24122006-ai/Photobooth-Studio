@@ -55,3 +55,17 @@ Legacy tokens in `colors.xml` (`cream`, `coral_pink`, `purple_primary`, `gray_*`
 Gate after the redesign: `clean testDebugUnitTest assembleDebug lintDebug` → BUILD SUCCESSFUL, **147/147** tests, lint **0 errors / 364 warnings** (was 398).
 Not re-run after the redesign: the instrumented real-model test (face pipeline code unchanged except the two strength constants and the accessory shadow).
 Not visually inspected: Settings, Daily check-in, Featured, Photo detail, the shop detail bottom sheet, auth screens. They inherit the theme and token changes but have no layout pass.
+
+
+## Asset quality + launcher icon, 2026-12-21 15:50–16:05
+
+- **Launcher icon** (was the template Android robot): new `@mipmap/ic_launcher_snap` / `ic_launcher_snap_round`, generated from `res/drawable/logo.png`, which is unchanged (git blob `93cf9ff`).
+  - Adaptive (`mipmap-anydpi-v26/ic_launcher_snap*.xml`): background `@color/launcher_cream` (#F3EAD5); foreground `mipmap-*/ic_launcher_snap_foreground.png` with the logo at 60dp in the 108dp layer, inside the 66dp safe zone; monochrome `ic_launcher_snap_monochrome.png` from the logo alpha.
+  - Legacy: `mipmap-{mdpi..xxxhdpi}/ic_launcher_snap.png` (cream rounded square) and `ic_launcher_snap_round.png` (cream circle), 48–192 px.
+  - Manifest `android:icon` / `android:roundIcon` now point at these. The old `ic_launcher*` webp and drawables are kept.
+- **Coins:** `img_coin.png` (31×25 pixel art, shown at up to 64dp) is replaced in layouts by the vector `ic_coin.xml`, a redraw with the same composition. The shop price dot `ds_coin_dot` uses the same palette.
+- **Calendar:** `img_calendar.png` is replaced in layouts by the vector `ic_calendar.xml`. The original PNGs are kept.
+- **Welcome background:** `bg_welcome.png` was stretched as a view background (522×838 onto about 1240×2772, distorted). It is now an ImageView, fit to width and top-aligned, on a matching cream (#F3ECD1).
+- **Daily check-in:** the header overlapped the status bar (no inset handling). It now pads for the system bars.
+- **Gate:** `clean testDebugUnitTest assembleDebug lintDebug` → 147/147 tests, lint 0 errors / 374 warnings. The extra warnings are the kept originals and old launcher resources now reported as unused.
+- **OPPO CPH2521:** launcher icon checked on the home screen (cream background, centred, unclipped, sharp). Coins and calendar checked on Profile, Shop and Daily check-in. Shop frames, stickers and detail sheet render. The welcome layout was checked in an offscreen render, not on the device, because the account was not signed out.

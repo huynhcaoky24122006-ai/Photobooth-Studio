@@ -2,6 +2,9 @@
 <!-- Photobooth Studio design system: colour tokens. Brand = deep teal ink + coral accent on warm
      cream paper; the camera uses a near-black "darkroom" palette with the same accent. -->
 <resources>
+    <!-- Launcher icon background: the original brand cream (colors.xml "cream" before the redesign). -->
+    <color name="launcher_cream">#F3EAD5</color>
+
     <!-- Paper (light screens) -->
     <color name="ds_paper">#FAF5EC</color>
     <color name="ds_paper_deep">#F1E8D6</color>

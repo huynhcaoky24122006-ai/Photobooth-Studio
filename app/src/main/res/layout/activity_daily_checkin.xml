@@ -100,7 +100,7 @@
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
                     android:contentDescription="Coin Stack"
-                    android:src="@drawable/img_coin" />
+                    android:src="@drawable/ic_coin" />
             </RelativeLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -132,7 +132,7 @@
                         android:layout_width="36dp"
                         android:layout_height="36dp"
                         android:contentDescription="Calendar"
-                        android:src="@drawable/img_calendar" />
+                        android:src="@drawable/ic_calendar" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -185,7 +185,7 @@
                         android:layout_width="36dp"
                         android:layout_height="36dp"
                         android:contentDescription="Coin"
-                        android:src="@drawable/img_coin" />
+                        android:src="@drawable/ic_coin" />
 
                     <LinearLayout
                         android:layout_width="0dp"

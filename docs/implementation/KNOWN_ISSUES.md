@@ -63,3 +63,6 @@ The temporary experiment class was deleted after the run; its logs are in the se
 
 - **K18 (UI, minor)** Camera, Strip 3 / 2x2: the floating face-hint pill sits over the top of the stage and overlaps the top of the active cell (the forehead area). It is informational only and hides when the face is framed well (hint GOOD).
 - **K19 (UI)** Screens without a layout pass (Settings, Daily check-in, Featured, Photo detail, shop detail sheet, auth) only get the theme and colour-token change; their layouts are still the old style.
+- **K20 (assets)** No high-resolution source exists for `logo.png` (200×200) or `bg_welcome.png` (522×838). The in-app logo (welcome 208×176dp, about 730 px here) and the welcome background are upscaled at runtime and look soft. They need a larger original or a vector redraw of the logo.
+- **K21 (assets)** The shop sticker thumbnails (Bunny / Bear / Cat / Panda) come from Firebase Storage. They are slightly soft, and the Bear and Panda source images are cropped at the edges. This needs better source files uploaded to Storage; no app-side fix applies.
+- **K22 (assets, size)** `hinhcutehotme.png` (435×841, 289 KB) is shown at 28×60dp. `decor1–3.png`, `hinhcutehotme2.png`, `ic_camera.png` and the old `img_coin` / `img_calendar` / template launcher files are unused but kept, per "do not remove assets".

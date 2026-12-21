@@ -125,7 +125,7 @@
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/img_coin" />
+                    android:src="@drawable/ic_coin" />
             </LinearLayout>
 
             <View
@@ -146,7 +146,7 @@
                     android:layout_width="36dp"
                     android:layout_height="36dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/img_calendar" />
+                    android:src="@drawable/ic_calendar" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -189,7 +189,7 @@
                         android:layout_height="18dp"
                         android:layout_marginEnd="6dp"
                         android:importantForAccessibility="no"
-                        android:src="@drawable/img_coin" />
+                        android:src="@drawable/ic_coin" />
 
                     <TextView
                         android:layout_width="wrap_content"

@@ -50,7 +50,7 @@
                 android:layout_height="24dp"
                 android:layout_marginEnd="6dp"
                 android:contentDescription="Số dư xu"
-                android:src="@drawable/img_coin" />
+                android:src="@drawable/ic_coin" />
 
             <TextView
                 android:id="@+id/tvCoins"

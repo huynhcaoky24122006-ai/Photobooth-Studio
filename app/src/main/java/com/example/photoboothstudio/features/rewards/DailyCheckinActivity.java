@@ -69,6 +69,13 @@ public class DailyCheckinActivity extends AppCompatActivity {
         if (!RoleManager.requireMember(this)) return;
         SystemBars.enableLight(this);
         setContentView(R.layout.activity_daily_checkin);
+        // Edge-to-edge: keep the header and the claim button clear of the status / navigation bars.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            androidx.core.graphics.Insets bars =
+                    insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
 
         progressLoading = findViewById(R.id.progressLoading);
         tvStatus = findViewById(R.id.tvStatus);
