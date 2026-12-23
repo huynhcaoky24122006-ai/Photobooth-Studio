@@ -29,7 +29,7 @@ public class CoinManager {
     }
 
     public ListenerRegistration observeUser(@NonNull String uid,
-                                             @NonNull FirestoreHelper.FirestoreCallback<User> callback) {
+                                            @NonNull FirestoreHelper.FirestoreCallback<User> callback) {
         return firestoreHelper.listenUser(uid, callback);
     }
 
@@ -56,5 +56,16 @@ public class CoinManager {
     public void hasClaimedToday(@NonNull String uid,
                                 @NonNull FirestoreHelper.FirestoreCallback<Boolean> callback) {
         firestoreHelper.hasClaimedToday(uid, callback);
+    }
+
+    public void getDailyMissions(@NonNull String uid,
+                                 @NonNull FirestoreHelper.FirestoreCallback<FirestoreHelper.DailyMissionsResult> callback) {
+        firestoreHelper.getDailyMissions(uid, callback);
+    }
+
+    public void claimMissionReward(@NonNull String uid,
+                                   @NonNull String missionId,
+                                   @NonNull FirestoreHelper.FirestoreCallback<FirestoreHelper.MissionClaimResult> callback) {
+        firestoreHelper.claimMissionReward(uid, missionId, callback);
     }
 }
