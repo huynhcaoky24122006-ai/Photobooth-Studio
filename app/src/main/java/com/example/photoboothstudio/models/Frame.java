@@ -1,6 +1,7 @@
 package com.example.photoboothstudio.models;
 
 import android.graphics.RectF;
+import com.google.firebase.firestore.PropertyName;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -14,6 +15,8 @@ public class Frame implements Serializable {
     private String id;           // ID duy nhất (vd: "frame_001")
     private String name;         // Tên khung (vd: "Khung Chào Xuân")
     private String imageUrl;     // URL ảnh PNG viền khung (lưu trên Firebase Storage)
+
+    @PropertyName("vip")
     private boolean isVIP;       // Kiểm tra VIP
     private int priceInCoins;    // Giá mua bằng Xu (0 nếu là miễn phí)
     private String category;     // Danh mục/Chủ đề (vd: "Vintage", "Cute", "Event")
@@ -77,10 +80,12 @@ public class Frame implements Serializable {
         this.imageUrl = imageUrl;
     }
 
+    @PropertyName("vip")
     public boolean isVIP() {
         return isVIP;
     }
 
+    @PropertyName("vip")
     public void setVIP(boolean isVIP) {
         this.isVIP = isVIP;
     }

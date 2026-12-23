@@ -18,7 +18,8 @@ public class ResourceMgmtActivity extends AdminActivity {
     private ImageView preview;
     private EditText name, price, category;
     private Spinner layout;
-    private CheckBox vip;
+    private RadioGroup rgTier;
+    private RadioButton rbFree, rbPaid, rbVip;
     private RadioButton frame;
     private TextView status;
     private Button publish, choose;
@@ -52,14 +53,40 @@ public class ResourceMgmtActivity extends AdminActivity {
         type.check(frame.getId());
         addBlock(details, type, 10);
         name = field(details, "Tên tài nguyên", "Nhập tên");
-        price = field(details, "Giá Xu", "0 nếu miễn phí");
+
+        // Phân hạng tài nguyên (Miễn phí / Trả phí (Xu) / Độc quyền VIP)
+        fieldLabel(details, "Phân hạng nội dung");
+        rgTier = new RadioGroup(this);
+        rgTier.setOrientation(RadioGroup.HORIZONTAL);
+        rgTier.setBackground(shape(PAGE, 10, LINE));
+        rgTier.setPadding(dp(8), dp(4), dp(8), dp(4));
+
+        rbFree = addTierOption(rgTier, "Miễn phí");
+        rbPaid = addTierOption(rgTier, "Trả phí (Xu)");
+        rbVip = addTierOption(rgTier, "Độc quyền VIP");
+        rgTier.check(rbFree.getId());
+        addBlock(details, rgTier, 8);
+
+        price = field(details, "Giá Xu", "10 Xu mặc định cho tài nguyên trả phí");
         price.setInputType(InputType.TYPE_CLASS_NUMBER);
         price.setText("0");
-        vip = new CheckBox(this);
-        vip.setText("Dành cho VIP");
-        vip.setTextColor(INK);
-        vip.setButtonTintList(ColorStateList.valueOf(INK));
-        details.addView(vip);
+        price.setEnabled(false);
+
+        rgTier.setOnCheckedChangeListener((g, checkedId) -> {
+            if (checkedId == rbFree.getId()) {
+                price.setText("0");
+                price.setEnabled(false);
+            } else if (checkedId == rbPaid.getId()) {
+                price.setEnabled(true);
+                if ("0".equals(price.getText().toString().trim()) || price.getText().toString().trim().isEmpty()) {
+                    price.setText("10");
+                }
+            } else if (checkedId == rbVip.getId()) {
+                price.setText("0");
+                price.setEnabled(false);
+            }
+        });
+
         frameOptions = column();
         details.addView(frameOptions);
         category = field(frameOptions, "Chủ đề khung", "Nhập chủ đề");
@@ -102,7 +129,15 @@ public class ResourceMgmtActivity extends AdminActivity {
             name.setText(draft.getString("name", ""));
             price.setText(draft.getString("price", "0"));
             category.setText(draft.getString("category", ""));
-            vip.setChecked(draft.getBoolean("vip"));
+            boolean isVipDraft = draft.getBoolean("vip", false);
+            int priceDraft = Integer.parseInt(draft.getString("price", "0"));
+            if (isVipDraft) {
+                rgTier.check(rbVip.getId());
+            } else if (priceDraft > 0) {
+                rgTier.check(rbPaid.getId());
+            } else {
+                rgTier.check(rbFree.getId());
+            }
             layout.setSelection(draft.getInt("layout"));
         }
         upload.message.observe(this, message -> render());
@@ -116,6 +151,18 @@ public class ResourceMgmtActivity extends AdminActivity {
         button.setTextColor(INK);
         button.setButtonTintList(ColorStateList.valueOf(INK));
         button.setMinHeight(dp(46));
+        group.addView(button, new RadioGroup.LayoutParams(0, -2, 1));
+        return button;
+    }
+
+    private RadioButton addTierOption(RadioGroup group, String labelText) {
+        RadioButton button = new RadioButton(this);
+        button.setId(View.generateViewId());
+        button.setText(labelText);
+        button.setTextSize(13);
+        button.setTextColor(INK);
+        button.setButtonTintList(ColorStateList.valueOf(INK));
+        button.setMinHeight(dp(40));
         group.addView(button, new RadioGroup.LayoutParams(0, -2, 1));
         return button;
     }
@@ -152,7 +199,7 @@ public class ResourceMgmtActivity extends AdminActivity {
         out.putString("name", name.getText().toString());
         out.putString("price", price.getText().toString());
         out.putString("category", category.getText().toString());
-        out.putBoolean("vip", vip.isChecked());
+        out.putBoolean("vip", rgTier.getCheckedRadioButtonId() == rbVip.getId());
         out.putInt("layout", layout.getSelectedItemPosition());
     }
 
@@ -171,12 +218,21 @@ public class ResourceMgmtActivity extends AdminActivity {
         if (!canAct()) return;
         String title = name.getText().toString().trim();
         if (title.isEmpty()) { name.setError("Nhập tên tài nguyên"); return; }
-        int coins;
-        try { coins = Integer.parseInt(price.getText().toString()); }
-        catch (NumberFormatException e) { coins = -1; }
-        if (coins < 0) { price.setError("Giá Xu phải là số nguyên không âm"); return; }
+
+        boolean isVip = rgTier.getCheckedRadioButtonId() == rbVip.getId();
+        boolean isPaid = rgTier.getCheckedRadioButtonId() == rbPaid.getId();
+
+        int coins = 0;
+        if (isPaid) {
+            try { coins = Integer.parseInt(price.getText().toString()); }
+            catch (NumberFormatException e) { coins = -1; }
+            if (coins <= 0) { price.setError("Giá Xu cho tài nguyên trả phí phải lớn hơn 0"); return; }
+        } else {
+            coins = 0; // VIP hoặc Miễn phí đều set price = 0 (Cách A)
+        }
+
         String[] layoutIds = {"ALL", "layout_1x1", "layout_2x2", "layout_strip3"};
-        upload.publish(frame.isChecked(), title, coins, vip.isChecked(),
+        upload.publish(frame.isChecked(), title, coins, isVip,
                 category.getText().toString().trim(), layoutIds[layout.getSelectedItemPosition()]);
     }
 }

@@ -2,6 +2,7 @@ package com.example.photoboothstudio.features.shop;
 
 import com.example.photoboothstudio.utils.SystemBars;
 import com.example.photoboothstudio.utils.RoleManager;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -12,11 +13,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -48,9 +44,6 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
     private ProgressBar progressLoading;
     private RecyclerView rvShop;
     private ShopAdapter adapter;
-    private Chip chipAll;
-    private Chip chipFrames;
-    private Chip chipStickers;
     private ResourceRepository resourceRepository;
     private CoinManager coinManager;
     private User currentUser;
@@ -78,9 +71,6 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
         tvMessage = findViewById(R.id.tvMessage);
         progressLoading = findViewById(R.id.progressLoading);
         rvShop = findViewById(R.id.rvShop);
-        chipAll = findViewById(R.id.chipAll);
-        chipFrames = findViewById(R.id.chipFrames);
-        chipStickers = findViewById(R.id.chipStickers);
         ImageButton btnBack = findViewById(R.id.btnBack);
         btnBack.setOnClickListener(v -> finish());
 
@@ -121,9 +111,11 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                     tvCoins.setText(user.getCoins() + " Xu");
                 }
                 if (adapter != null) {
+                    adapter.setCurrentUser(user);
                     adapter.setOwned(
                             user.getUnlockedFrameIds() == null ? new ArrayList<>() : user.getUnlockedFrameIds(),
                             user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
+                    checkEmptyShop();
                 }
             }
 
@@ -177,11 +169,24 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
     }
 
     private void setupFilters() {
-        chipAll.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.ALL));
-        chipFrames.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.FRAMES));
-        chipStickers.setOnClickListener(v -> adapter.setFilter(ShopAdapter.Filter.STICKERS));
-        chipAll.setChecked(true);
-        adapter.setFilter(ShopAdapter.Filter.ALL);
+        Chip chipAll = findViewById(R.id.chipAll);
+        Chip chipFrames = findViewById(R.id.chipFrames);
+        Chip chipStickers = findViewById(R.id.chipStickers);
+
+        if (chipAll != null) chipAll.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL); checkEmptyShop(); });
+        if (chipFrames != null) chipFrames.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.FRAMES); checkEmptyShop(); });
+        if (chipStickers != null) chipStickers.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.STICKERS); checkEmptyShop(); });
+        if (chipAll != null) chipAll.setChecked(true);
+        adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL);
+    }
+
+    private void checkEmptyShop() {
+        if (adapter != null && adapter.getItemCount() == 0) {
+            tvMessage.setText("Không có vật phẩm nào trong mục này hoặc tất cả đã được mở khóa!");
+            tvMessage.setVisibility(View.VISIBLE);
+        } else {
+            tvMessage.setVisibility(View.GONE);
+        }
     }
 
     private void loadShop() {
@@ -202,6 +207,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                 }
                 currentUser = user;
                 tvCoins.setText(user.getCoins() + " Xu");
+                adapter.setCurrentUser(user);
                 resourceRepository.refreshResources(new ResourceRepository.ResourcesCallback() {
                     @Override public void onSuccess(@NonNull List<Frame> frames, @NonNull List<Sticker> stickers) {
                         progressLoading.setVisibility(View.GONE);
@@ -214,7 +220,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                                 user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
                         adapter.setResources(frames, stickers);
                         rvShop.setVisibility(View.VISIBLE);
-                        tvMessage.setVisibility(View.GONE);
+                        checkEmptyShop();
                     }
                     @Override public void onPersistenceError(String message) {}
                     @Override public void onError(@NonNull String message) { showMessage(message); }
@@ -230,10 +236,26 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
 
     @Override public void onBuyFrame(@NonNull Frame frame) {
         if (currentUser == null) return;
-        if (currentUser.getUnlockedFrameIds() != null && currentUser.getUnlockedFrameIds().contains(frame.getId())) {
+        List<String> ownedFrames = currentUser.getUnlockedFrameIds() != null ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(frame.getId(), frame.isVIP(), frame.getPriceInCoins(), ownedFrames);
+
+        if (status == ResourceStatusHelper.Status.OWNED) {
             CustomAlertDialog.showWarning(this, "Đã sở hữu", "Bạn đã sở hữu Frame này.");
             return;
         }
+        if (status == ResourceStatusHelper.Status.FREE) {
+            CustomAlertDialog.showSuccess(this, "Miễn phí", "Frame này miễn phí, bạn có thể chọn dùng ngay trong Editor!");
+            return;
+        }
+        if (status == ResourceStatusHelper.Status.VIP) {
+            if (currentUser.isVIP()) {
+                CustomAlertDialog.showSuccess(this, "Đặc quyền VIP", "Bạn đang là thành viên VIP, có thể dùng ngay Frame này trong Editor!");
+            } else {
+                CustomAlertDialog.showWarning(this, "Cần VIP", "Frame này dành riêng cho thành viên VIP. Vui lòng nâng cấp tài khoản VIP!");
+            }
+            return;
+        }
+
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
         if (uid == null) return;
         progressLoading.setVisibility(View.VISIBLE);
@@ -241,7 +263,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
             @Override public void onSuccess(Integer newBalance) {
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Frame đã được mở khóa.");
+                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Frame đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
             @Override public void onError(@NonNull String message) {
@@ -253,10 +275,26 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
 
     @Override public void onBuySticker(@NonNull Sticker sticker) {
         if (currentUser == null) return;
-        if (currentUser.getUnlockedStickerIds() != null && currentUser.getUnlockedStickerIds().contains(sticker.getId())) {
+        List<String> ownedStickers = currentUser.getUnlockedStickerIds() != null ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), ownedStickers);
+
+        if (status == ResourceStatusHelper.Status.OWNED) {
             CustomAlertDialog.showWarning(this, "Đã sở hữu", "Bạn đã sở hữu Sticker này.");
             return;
         }
+        if (status == ResourceStatusHelper.Status.FREE) {
+            CustomAlertDialog.showSuccess(this, "Miễn phí", "Sticker này miễn phí, bạn có thể chọn dùng ngay trong Editor!");
+            return;
+        }
+        if (status == ResourceStatusHelper.Status.VIP) {
+            if (currentUser.isVIP()) {
+                CustomAlertDialog.showSuccess(this, "Đặc quyền VIP", "Bạn đang là thành viên VIP, có thể dùng ngay Sticker này trong Editor!");
+            } else {
+                CustomAlertDialog.showWarning(this, "Cần VIP", "Sticker này dành riêng cho thành viên VIP. Vui lòng nâng cấp tài khoản VIP!");
+            }
+            return;
+        }
+
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
         if (uid == null) return;
         progressLoading.setVisibility(View.VISIBLE);
@@ -264,7 +302,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
             @Override public void onSuccess(Integer newBalance) {
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Sticker đã được mở khóa.");
+                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Sticker đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
             @Override public void onError(@NonNull String message) {

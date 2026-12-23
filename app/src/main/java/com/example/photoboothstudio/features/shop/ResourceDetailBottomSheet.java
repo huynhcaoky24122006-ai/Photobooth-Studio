@@ -10,19 +10,24 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
+import com.example.photoboothstudio.models.User;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.button.MaterialButton;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
 
     private static final String ARG_RESOURCE = "arg_resource";
     private static final String ARG_IS_OWNED = "arg_is_owned";
+    private static final String ARG_USER = "arg_user";
 
     public interface OnBuyClickListener {
         void onBuyFrame(@NonNull Frame frame);
@@ -31,22 +36,47 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
 
     private Object resourceItem;
     private boolean isOwned;
+    private User currentUser;
     private OnBuyClickListener buyClickListener;
 
     public static ResourceDetailBottomSheet newInstanceFrame(@NonNull Frame frame, boolean isOwned) {
+        return newInstanceFrame(frame, isOwned, null);
+    }
+
+    public static ResourceDetailBottomSheet newInstanceFrame(@NonNull Frame frame, @Nullable User currentUser) {
+        boolean owned = currentUser != null && currentUser.getUnlockedFrameIds() != null && currentUser.getUnlockedFrameIds().contains(frame.getId());
+        return newInstanceFrame(frame, owned, currentUser);
+    }
+
+    public static ResourceDetailBottomSheet newInstanceFrame(@NonNull Frame frame, boolean isOwned, @Nullable User currentUser) {
         ResourceDetailBottomSheet fragment = new ResourceDetailBottomSheet();
         Bundle args = new Bundle();
         args.putSerializable(ARG_RESOURCE, frame);
         args.putBoolean(ARG_IS_OWNED, isOwned);
+        if (currentUser != null) {
+            args.putSerializable(ARG_USER, currentUser);
+        }
         fragment.setArguments(args);
         return fragment;
     }
 
     public static ResourceDetailBottomSheet newInstanceSticker(@NonNull Sticker sticker, boolean isOwned) {
+        return newInstanceSticker(sticker, isOwned, null);
+    }
+
+    public static ResourceDetailBottomSheet newInstanceSticker(@NonNull Sticker sticker, @Nullable User currentUser) {
+        boolean owned = currentUser != null && currentUser.getUnlockedStickerIds() != null && currentUser.getUnlockedStickerIds().contains(sticker.getId());
+        return newInstanceSticker(sticker, owned, currentUser);
+    }
+
+    public static ResourceDetailBottomSheet newInstanceSticker(@NonNull Sticker sticker, boolean isOwned, @Nullable User currentUser) {
         ResourceDetailBottomSheet fragment = new ResourceDetailBottomSheet();
         Bundle args = new Bundle();
         args.putSerializable(ARG_RESOURCE, sticker);
         args.putBoolean(ARG_IS_OWNED, isOwned);
+        if (currentUser != null) {
+            args.putSerializable(ARG_USER, currentUser);
+        }
         fragment.setArguments(args);
         return fragment;
     }
@@ -68,6 +98,7 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
         if (getArguments() != null) {
             resourceItem = getArguments().getSerializable(ARG_RESOURCE);
             isOwned = getArguments().getBoolean(ARG_IS_OWNED, false);
+            currentUser = (User) getArguments().getSerializable(ARG_USER);
         }
 
         if (resourceItem == null) {
@@ -83,6 +114,8 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
         TextView tvDetailLayoutInfo = view.findViewById(R.id.tvDetailLayoutInfo);
         TextView tvDetailPrice = view.findViewById(R.id.tvDetailPrice);
         MaterialButton btnDetailBuy = view.findViewById(R.id.btnDetailBuy);
+
+        boolean isUserVip = currentUser != null && currentUser.isVIP();
 
         if (resourceItem instanceof Frame) {
             Frame frame = (Frame) resourceItem;
@@ -103,9 +136,13 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
                 tvDetailLayoutInfo.setText("Bố cục: Tất cả bố cục\nKhung vuông phủ đều trên từng ô ảnh.");
             }
 
-            tvDetailPrice.setText(frame.getPriceInCoins() + " Xu");
+            List<String> ownedFrames = currentUser != null && currentUser.getUnlockedFrameIds() != null ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(frame.getId(), frame.isVIP(), frame.getPriceInCoins(), ownedFrames);
+
+            tvDetailPrice.setText(ResourceStatusHelper.getPriceLabel(frame.isVIP(), frame.getPriceInCoins()));
             tvDetailVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
-            tvDetailOwnedBadge.setVisibility(isOwned ? View.VISIBLE : View.GONE);
+            tvDetailOwnedBadge.setVisibility(View.VISIBLE);
+            tvDetailOwnedBadge.setText(status.getLabel());
 
             Glide.with(this)
                     .load(resolveImageModel(view, frame.getImageUrl()))
@@ -113,11 +150,9 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
                     .error(R.drawable.ic_frame_none)
                     .into(ivDetailPreview);
 
-            btnDetailBuy.setEnabled(!isOwned);
-            btnDetailBuy.setText(isOwned ? "Đã sở hữu" : "Mua ngay");
-            btnDetailBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    isOwned ? ContextCompat.getColor(requireContext(), R.color.muted_sage)
-                            : ContextCompat.getColor(requireContext(), R.color.coral_pink)));
+            String ctaText = ResourceStatusHelper.getCtaText(status, isUserVip);
+            btnDetailBuy.setText(ctaText);
+            btnDetailBuy.setEnabled(true);
 
             btnDetailBuy.setOnClickListener(v -> {
                 dismiss();
@@ -132,9 +167,13 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
             tvDetailType.setText("Loại: Sticker");
             tvDetailLayoutInfo.setVisibility(View.GONE);
 
-            tvDetailPrice.setText(sticker.getPriceInCoins() + " Xu");
+            List<String> ownedStickers = currentUser != null && currentUser.getUnlockedStickerIds() != null ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), ownedStickers);
+
+            tvDetailPrice.setText(ResourceStatusHelper.getPriceLabel(sticker.isVIP(), sticker.getPriceInCoins()));
             tvDetailVipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
-            tvDetailOwnedBadge.setVisibility(isOwned ? View.VISIBLE : View.GONE);
+            tvDetailOwnedBadge.setVisibility(View.VISIBLE);
+            tvDetailOwnedBadge.setText(status.getLabel());
 
             Glide.with(this)
                     .load(resolveImageModel(view, sticker.getImageUrl()))
@@ -142,11 +181,9 @@ public class ResourceDetailBottomSheet extends BottomSheetDialogFragment {
                     .error(R.drawable.ic_frame_none)
                     .into(ivDetailPreview);
 
-            btnDetailBuy.setEnabled(!isOwned);
-            btnDetailBuy.setText(isOwned ? "Đã sở hữu" : "Mua ngay");
-            btnDetailBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    isOwned ? ContextCompat.getColor(requireContext(), R.color.muted_sage)
-                            : ContextCompat.getColor(requireContext(), R.color.coral_pink)));
+            String ctaText = ResourceStatusHelper.getCtaText(status, isUserVip);
+            btnDetailBuy.setText(ctaText);
+            btnDetailBuy.setEnabled(true);
 
             btnDetailBuy.setOnClickListener(v -> {
                 dismiss();

@@ -59,11 +59,6 @@ import com.google.android.material.chip.Chip;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * EditorActivity - chỉnh sửa ảnh sau khi chụp: chọn khung, dán sticker,
- * kéo/xoay/phóng to sticker và áp dụng bộ lọc màu.
- * Hỗ trợ phủ Frame từng ô ảnh (per-cell overlay) cho "ALL" và trùm toàn canvas cho Frame riêng.
- */
 public class EditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
@@ -73,7 +68,7 @@ public class EditorActivity extends AppCompatActivity {
     private static final String STATE_FILTER_INTENSITIES = "state_filter_intensities";
 
     public enum ResourceFilter {
-        ALL, OWNED, NOT_PURCHASED, VIP
+        ALL, FREE, PAID, VIP, OWNED
     }
 
     private FrameLayout canvasArea;
@@ -93,7 +88,7 @@ public class EditorActivity extends AppCompatActivity {
     private LinearLayout filterList;
     private View progressResources;
     private ImageButton btnDeleteSticker;
-    private Chip chipFilterAll, chipFilterFree, chipFilterVip, chipFilterOwned;
+    private Chip chipFilterAll, chipFilterFree, chipFilterPaid, chipFilterVip, chipFilterOwned;
 
     private TextView tabFrame;
     private TextView tabSticker;
@@ -102,7 +97,7 @@ public class EditorActivity extends AppCompatActivity {
     private String sourceImagePath;
     private int originalWidth;
     private int originalHeight;
-    private Bitmap sourceBitmap; // Preview bitmap cho Editor UI
+    private Bitmap sourceBitmap;
     private final FilterIntensityState filterState = new FilterIntensityState();
     private ResourceFilter currentResourceFilter = ResourceFilter.ALL;
     private LayoutConfig layoutConfig;
@@ -219,6 +214,7 @@ public class EditorActivity extends AppCompatActivity {
 
         chipFilterAll = findViewById(R.id.chipFilterAll);
         chipFilterFree = findViewById(R.id.chipFilterFree);
+        chipFilterPaid = findViewById(R.id.chipFilterPaid);
         chipFilterVip = findViewById(R.id.chipFilterVip);
         chipFilterOwned = findViewById(R.id.chipFilterOwned);
 
@@ -235,16 +231,10 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void layoutCanvas() {
-        if (sourceBitmap == null) {
-            return;
-        }
-        int maxWidth = canvasArea.getWidth()
-                - canvasArea.getPaddingLeft() - canvasArea.getPaddingRight();
-        int maxHeight = canvasArea.getHeight()
-                - canvasArea.getPaddingTop() - canvasArea.getPaddingBottom();
-        if (maxWidth <= 0 || maxHeight <= 0) {
-            return;
-        }
+        if (sourceBitmap == null) return;
+        int maxWidth = canvasArea.getWidth() - canvasArea.getPaddingLeft() - canvasArea.getPaddingRight();
+        int maxHeight = canvasArea.getHeight() - canvasArea.getPaddingTop() - canvasArea.getPaddingBottom();
+        if (maxWidth <= 0 || maxHeight <= 0) return;
 
         float ratio = sourceBitmap.getWidth() / (float) sourceBitmap.getHeight();
         int width = maxWidth;
@@ -298,14 +288,15 @@ public class EditorActivity extends AppCompatActivity {
         tab.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
     }
 
-    // ================= Bộ lọc tài nguyên (All, Free, VIP, Owned) =================
+    // ================= Bộ lọc tài nguyên (All, Free, Paid, VIP, Owned) =================
 
     private void setupResourceFilters() {
-        chipFilterAll.setOnClickListener(v -> applyResourceFilter(ResourceFilter.ALL));
-        chipFilterOwned.setOnClickListener(v -> applyResourceFilter(ResourceFilter.OWNED));
-        chipFilterFree.setOnClickListener(v -> applyResourceFilter(ResourceFilter.NOT_PURCHASED));
-        chipFilterVip.setOnClickListener(v -> applyResourceFilter(ResourceFilter.VIP));
-        chipFilterAll.setChecked(true);
+        if (chipFilterAll != null) chipFilterAll.setOnClickListener(v -> applyResourceFilter(ResourceFilter.ALL));
+        if (chipFilterFree != null) chipFilterFree.setOnClickListener(v -> applyResourceFilter(ResourceFilter.FREE));
+        if (chipFilterPaid != null) chipFilterPaid.setOnClickListener(v -> applyResourceFilter(ResourceFilter.PAID));
+        if (chipFilterVip != null) chipFilterVip.setOnClickListener(v -> applyResourceFilter(ResourceFilter.VIP));
+        if (chipFilterOwned != null) chipFilterOwned.setOnClickListener(v -> applyResourceFilter(ResourceFilter.OWNED));
+        if (chipFilterAll != null) chipFilterAll.setChecked(true);
     }
 
     private void applyResourceFilter(ResourceFilter filter) {
@@ -314,7 +305,6 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void refreshFilteredLists() {
-        // Filter Frames by Access Permission & Matching Layout
         displayedFrames.clear();
         displayedFrames.add(new Frame("frame_none", "Bỏ khung", "", false, 0, ""));
         List<String> ownedFrames = currentUser != null && currentUser.getUnlockedFrameIds() != null
@@ -332,7 +322,6 @@ public class EditorActivity extends AppCompatActivity {
             frameAdapter.notifyDataSetChanged();
         }
 
-        // Filter Stickers
         List<String> ownedStickers = currentUser != null && currentUser.getUnlockedStickerIds() != null
                 ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
         List<Sticker> filteredStickers = new ArrayList<>();
@@ -349,14 +338,16 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean matchesFilter(boolean isVip, int price, String id, List<String> ownedIds) {
-        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(id, isVip, ownedIds);
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(id, isVip, price, ownedIds);
         switch (currentResourceFilter) {
-            case OWNED:
-                return status == ResourceStatusHelper.Status.OWNED;
-            case NOT_PURCHASED:
+            case FREE:
+                return status == ResourceStatusHelper.Status.FREE;
+            case PAID:
                 return status == ResourceStatusHelper.Status.NOT_PURCHASED;
             case VIP:
                 return status == ResourceStatusHelper.Status.VIP;
+            case OWNED:
+                return status == ResourceStatusHelper.Status.OWNED;
             case ALL:
             default:
                 return true;
@@ -377,6 +368,7 @@ public class EditorActivity extends AppCompatActivity {
                 frame -> ResourceStatusHelper.getStatus(
                         frame.getId(),
                         frame.isVIP(),
+                        frame.getPriceInCoins(),
                         currentUser != null ? currentUser.getUnlockedFrameIds() : null));
         rvFrames.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         rvFrames.setAdapter(frameAdapter);
@@ -428,7 +420,7 @@ public class EditorActivity extends AppCompatActivity {
                 frame.getPriceInCoins(),
                 currentUser != null && currentUser.getUnlockedFrameIds() != null
                         ? currentUser.getUnlockedFrameIds() : new ArrayList<>(), frame.getId())) {
-            showResourceLocked("Frame này yêu cầu VIP hoặc mở khóa trong Shop.");
+            showResourceLocked(frame.isVIP(), frame.getPriceInCoins());
             return;
         }
         applyFrame(frame);
@@ -511,14 +503,12 @@ public class EditorActivity extends AppCompatActivity {
                                    int canvasH) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
-        // Template toàn canvas (targetLayout cụ thể hoặc có metadata photoWindows)
         if (FrameTemplateValidator.isFullCanvasTemplate(frame)) {
             RectF fullRect = new RectF(0, 0, canvasW, canvasH);
             canvas.drawBitmap(frameBitmap, null, fullRect, paint);
             return;
         }
 
-        // Frame dùng chung "ALL" kiểu cũ (per-cell overlay)
         LayoutGeometry geometry = LayoutGeometry.forLayout(layoutConfig);
         List<RectF> cellRects = geometry.getCellRects();
         float scaleX = canvasW / (float) geometry.getCanvasWidth();
@@ -597,6 +587,9 @@ public class EditorActivity extends AppCompatActivity {
 
     private void populateStickers(List<Sticker> stickers) {
         stickerList.removeAllViews();
+        List<String> ownedIds = currentUser != null && currentUser.getUnlockedStickerIds() != null
+                ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+
         for (Sticker sticker : stickers) {
             FrameLayout thumbnailRoot = new FrameLayout(EditorActivity.this);
             int size = dp(70);
@@ -637,8 +630,7 @@ public class EditorActivity extends AppCompatActivity {
             ivLock.setColorFilter(ContextCompat.getColor(EditorActivity.this, R.color.deep_teal));
             boolean locked = !canUseResource(sticker.isVIP(),
                     sticker.getPriceInCoins(),
-                    currentUser != null && currentUser.getUnlockedStickerIds() != null
-                            ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId());
+                    ownedIds, sticker.getId());
             ivLock.setVisibility(locked ? View.VISIBLE : View.GONE);
 
             Object model = sticker.getImageUrl();
@@ -661,7 +653,7 @@ public class EditorActivity extends AppCompatActivity {
                 sticker.getPriceInCoins(),
                 currentUser != null && currentUser.getUnlockedStickerIds() != null
                         ? currentUser.getUnlockedStickerIds() : new ArrayList<>(), sticker.getId())) {
-            showResourceLocked("Sticker này yêu cầu VIP hoặc mở khóa trong Shop.");
+            showResourceLocked(sticker.isVIP(), sticker.getPriceInCoins());
             return;
         }
         addSticker(sticker.getImageUrl());
@@ -751,8 +743,17 @@ public class EditorActivity extends AppCompatActivity {
         addSticker(found.getImageUrl());
     }
 
-    private void showResourceLocked(String message) {
-        CustomAlertDialog.showConfirm(this, "Chưa mở khóa", message,
+    private void showResourceLocked(boolean isVip, int priceInCoins) {
+        String msg;
+        if (isVip && (currentUser == null || !currentUser.isVIP())) {
+            msg = "Mục này dành riêng cho thành viên VIP.";
+        } else if (!isVip && priceInCoins > 0) {
+            msg = "Mở khóa mục này với " + priceInCoins + " Xu trong Cửa hàng.";
+        } else {
+            msg = "Yêu cầu VIP hoặc mở khóa trong Shop.";
+        }
+
+        CustomAlertDialog.showConfirm(this, "Chưa mở khóa", msg,
                 "Mở Shop", () -> {
                     Intent intent = new Intent(this, MainActivity.class);
                     intent.putExtra(MainActivity.EXTRA_INITIAL_TAB, MainActivity.TAB_SHOP);
@@ -798,7 +799,6 @@ public class EditorActivity extends AppCompatActivity {
     private void setupIntensitySlider() {
         seekIntensity.setMax(FilterProcessor.MAX_INTENSITY);
         seekIntensity.setMin(FilterProcessor.MIN_INTENSITY);
-        // Bước 1 đơn vị cho phím/accessibility (mặc định của SeekBar là max/20 = 5).
         seekIntensity.setKeyProgressIncrement(1);
         seekIntensity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -808,7 +808,6 @@ public class EditorActivity extends AppCompatActivity {
                     return;
                 }
                 filterState.setCurrentIntensity(progress);
-                // Chỉ thay ColorFilter của ImageView (không tạo bitmap): preview cập nhật tức thì.
                 applyCurrentFilter();
             }
 
@@ -823,7 +822,6 @@ public class EditorActivity extends AppCompatActivity {
         syncIntensityControls();
     }
 
-    /** Đưa thanh trượt về cường độ của bộ lọc đang chọn; khóa thanh trượt với "Gốc". */
     private void syncIntensityControls() {
         boolean enabled = filterState.getCurrent().supportsIntensity();
         int value = filterState.getCurrentIntensity();
@@ -833,7 +831,6 @@ public class EditorActivity extends AppCompatActivity {
         tvIntensityValue.setText(String.valueOf(value));
     }
 
-    /** Luôn dựng từ ảnh nguồn + (bộ lọc, cường độ) hiện tại, không lọc chồng lên kết quả cũ. */
     private void applyCurrentFilter() {
         FilterProcessor.applyTo(ivPhoto, filterState.getCurrent(), filterState.getCurrentIntensity());
     }
@@ -852,7 +849,6 @@ public class EditorActivity extends AppCompatActivity {
             return;
         }
 
-        // Luôn nạp ảnh gốc full-resolution từ file nguồn (không dùng previewBitmap bị downsample)
         Bitmap originalBitmap = CameraUtils.decodeFile(sourceImagePath, 0);
         if (originalBitmap == null) {
             originalBitmap = sourceBitmap;
@@ -864,9 +860,7 @@ public class EditorActivity extends AppCompatActivity {
         Canvas canvas = new Canvas(output);
         canvas.drawColor(Color.WHITE);
 
-        // 1. Vẽ ảnh gốc + filter ở đúng độ phân giải gốc
         Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        // Cùng bộ lọc + cường độ với preview (FilterProcessor dùng chung một công thức ma trận)
         photoPaint.setColorFilter(FilterProcessor.buildColorFilter(
                 filterState.getCurrent(), filterState.getCurrentIntensity()));
         canvas.drawBitmap(originalBitmap, null, new RectF(0, 0, outW, outH), photoPaint);
@@ -874,12 +868,10 @@ public class EditorActivity extends AppCompatActivity {
             originalBitmap.recycle();
         }
 
-        // 2. Vẽ Frame ở đúng độ phân giải gốc
         if (currentSelectedFrame != null && currentFrameRawBitmap != null && !currentFrameRawBitmap.isRecycled()) {
             drawFrameToCanvas(canvas, currentSelectedFrame, currentFrameRawBitmap, outW, outH);
         }
 
-        // 3. Vẽ Sticker theo tỷ lệ từ Editor View lên kích thước gốc
         canvas.save();
         canvas.scale(outW / (float) viewWidth, outH / (float) viewHeight);
         stickerLayer.draw(canvas);

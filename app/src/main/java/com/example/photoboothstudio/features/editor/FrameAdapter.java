@@ -113,6 +113,9 @@ public class FrameAdapter extends RecyclerView.Adapter<FrameAdapter.FrameViewHol
                 case OWNED:
                     badgeColor = ContextCompat.getColor(context, R.color.muted_sage);
                     break;
+                case FREE:
+                    badgeColor = ContextCompat.getColor(context, R.color.success_green);
+                    break;
                 case VIP:
                     badgeColor = ContextCompat.getColor(context, R.color.vip_gold);
                     break;

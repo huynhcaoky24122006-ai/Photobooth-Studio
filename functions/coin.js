@@ -90,11 +90,27 @@ async function purchaseItem(request, collectionName, unlockedField, notFoundMess
 
     const itemIsVip = item.vip === true;
     const userIsVip = user.vip === true;
-    if (itemIsVip && !userIsVip) {
-      throw new HttpsError("permission-denied", "Vật phẩm này chỉ dành cho thành viên VIP.");
+    let price = item.priceInCoins || 0;
+
+    // Quy tắc Cách A: Item VIP mở trực tiếp theo gói VIP, không cần mua bằng Xu
+    if (itemIsVip) {
+      if (!userIsVip) {
+        throw new HttpsError("permission-denied", "Vật phẩm này dành riêng cho thành viên VIP.");
+      } else {
+        throw new HttpsError("already-exists", "Bạn đã có gói VIP nên có thể dùng ngay vật phẩm này mà không cần mua.");
+      }
     }
 
-    const price = item.priceInCoins;
+    // Đảm bảo giá bán cho vật phẩm trả phí là 10 Xu (nếu trên Firestore vẫn còn lưu giá cũ 100 Xu)
+    if (price > 10) {
+      price = 10;
+    }
+
+    // Chặn mua item miễn phí
+    if (price <= 0) {
+      throw new HttpsError("failed-precondition", "Vật phẩm này miễn phí, bạn có thể sử dụng ngay mà không cần mua.");
+    }
+
     if (!Number.isSafeInteger(price) || price < 0) {
       throw new HttpsError("failed-precondition", "Giá vật phẩm không hợp lệ.");
     }

@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.shop;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -8,6 +10,7 @@ import android.widget.TextView;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -15,6 +18,7 @@ import com.bumptech.glide.Glide;
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
+import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.button.MaterialButton;
 
@@ -22,7 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
-    public enum Filter { ALL, FRAMES, STICKERS }
+    public enum TypeFilter { ALL, FRAMES, STICKERS }
+    public enum TierFilter { ALL, FREE, PAID, VIP, OWNED }
 
     public interface PurchaseListener {
         void onBuyFrame(@NonNull Frame frame);
@@ -41,7 +46,9 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
     private DetailsListener detailsListener;
     private final List<String> unlockedFrames;
     private final List<String> unlockedStickers;
-    private Filter currentFilter = Filter.ALL;
+    private TypeFilter currentTypeFilter = TypeFilter.ALL;
+    private TierFilter currentTierFilter = TierFilter.ALL;
+    private User currentUser;
 
     public ShopAdapter(@NonNull List<String> unlockedFrames,
                        @NonNull List<String> unlockedStickers,
@@ -57,6 +64,11 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                        @NonNull List<String> unlockedStickers,
                        @NonNull PurchaseListener listener) {
         this(unlockedFrames, unlockedStickers, listener, null);
+    }
+
+    public void setCurrentUser(@Nullable User user) {
+        this.currentUser = user;
+        applyFilter();
     }
 
     public void setDetailsListener(DetailsListener detailsListener) {
@@ -76,23 +88,67 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         unlockedFrames.addAll(frames);
         unlockedStickers.clear();
         unlockedStickers.addAll(stickers);
-        notifyDataSetChanged();
+        applyFilter();
     }
 
-    public void setFilter(@NonNull Filter filter) {
-        currentFilter = filter;
+    public void setTypeFilter(@NonNull TypeFilter filter) {
+        currentTypeFilter = filter;
+        applyFilter();
+    }
+
+    public void setTierFilter(@NonNull TierFilter filter) {
+        currentTierFilter = filter;
         applyFilter();
     }
 
     private void applyFilter() {
         items.clear();
-        if (currentFilter == Filter.ALL || currentFilter == Filter.FRAMES) {
-            items.addAll(allFrames);
+        if (currentTypeFilter == TypeFilter.ALL || currentTypeFilter == TypeFilter.FRAMES) {
+            for (Frame f : allFrames) {
+                if ("frame_none".equals(f.getId())) continue;
+                if (matchesTier(f.getId(), f.isVIP(), f.getPriceInCoins(), unlockedFrames)) {
+                    items.add(f);
+                }
+            }
         }
-        if (currentFilter == Filter.ALL || currentFilter == Filter.STICKERS) {
-            items.addAll(allStickers);
+        if (currentTypeFilter == TypeFilter.ALL || currentTypeFilter == TypeFilter.STICKERS) {
+            for (Sticker s : allStickers) {
+                if (matchesTier(s.getId(), s.isVIP(), s.getPriceInCoins(), unlockedStickers)) {
+                    items.add(s);
+                }
+            }
         }
         notifyDataSetChanged();
+    }
+
+    private boolean matchesTier(String resourceId, boolean isVip, int price, List<String> ownedIds) {
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(resourceId, isVip, price, ownedIds);
+
+        // Kiểm tra xem vật phẩm đã được sở hữu / mở khóa hoàn toàn cho user này chưa
+        boolean isOwnedOrUnlocked = ResourceStatusHelper.canUse(resourceId, isVip, price, ownedIds, currentUser);
+
+        // QUY TẮC CHUNG CHO CỬA HÀNG:
+        // Nếu vật phẩm ĐÃ SỞ HỮU / ĐÃ MỞ KHÓA (dù là Free, Trả phí đã mua, hay VIP của thành viên VIP):
+        // -> Sẽ TỰ ĐỘNG XÓA/ẨN KHỎI CỬA HÀNG ở các tab mua sắm!
+        // -> Chỉ hiển thị duy nhất khi người dùng chủ động chọn tab "Đã sở hữu" (OWNED).
+        if (isOwnedOrUnlocked) {
+            return currentTierFilter == TierFilter.OWNED;
+        }
+
+        // Đối với các vật phẩm CHƯA SỞ HỮU / CHƯA MỞ KHÓA:
+        switch (currentTierFilter) {
+            case FREE:
+                return status == ResourceStatusHelper.Status.FREE;
+            case PAID:
+                return status == ResourceStatusHelper.Status.NOT_PURCHASED;
+            case VIP:
+                return status == ResourceStatusHelper.Status.VIP;
+            case OWNED:
+                return false; // Tab "Đã sở hữu" chỉ hiện những vật phẩm đã sở hữu ở trên
+            case ALL:
+            default:
+                return true; // Mặc định hiện tất cả vật phẩm CHƯA sở hữu trong Shop để người dùng mua
+        }
     }
 
     @NonNull @Override
@@ -104,6 +160,8 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Object item = items.get(position);
+        boolean isUserVip = currentUser != null && currentUser.isVIP();
+
         if (item instanceof Frame) {
             Frame frame = (Frame) item;
             holder.tvName.setText(frame.getName());
@@ -121,21 +179,31 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             }
             holder.tvType.setText(layoutLabel);
 
-            holder.tvPrice.setText(frame.getPriceInCoins() + " Xu");
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
+                    frame.getId(), frame.isVIP(), frame.getPriceInCoins(), unlockedFrames);
+
+            String priceLabel = ResourceStatusHelper.getPriceLabel(frame.isVIP(), frame.getPriceInCoins());
+            holder.tvPrice.setText(priceLabel);
+            if (frame.isVIP() || frame.getPriceInCoins() <= 0) {
+                holder.tvPrice.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
+            } else {
+                holder.tvPrice.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ds_coin_dot, 0, 0, 0);
+            }
+
             Glide.with(holder.itemView)
                     .load(resolveImageModel(holder.itemView, frame.getImageUrl()))
                     .placeholder(R.drawable.ic_frame_none)
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
-            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
-                    frame.getId(), frame.isVIP(), unlockedFrames);
-            boolean owned = status == ResourceStatusHelper.Status.OWNED;
+
             holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
             holder.tvOwnedBadge.setVisibility(View.VISIBLE);
             holder.tvOwnedBadge.setText(status.getLabel());
-            holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
-            styleBuyButton(holder, owned);
+
+            String ctaText = ResourceStatusHelper.getCtaText(status, isUserVip);
+            holder.btnBuy.setText(ctaText);
+            holder.btnBuy.setEnabled(true);
+            styleBuyButton(holder, status, isUserVip);
 
             holder.itemView.setOnClickListener(v -> {
                 if (detailsListener != null) {
@@ -147,21 +215,32 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             Sticker sticker = (Sticker) item;
             holder.tvName.setText(sticker.getName());
             holder.tvType.setText("Sticker");
-            holder.tvPrice.setText(sticker.getPriceInCoins() + " Xu");
+
+            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
+                    sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), unlockedStickers);
+
+            String priceLabel = ResourceStatusHelper.getPriceLabel(sticker.isVIP(), sticker.getPriceInCoins());
+            holder.tvPrice.setText(priceLabel);
+            if (sticker.isVIP() || sticker.getPriceInCoins() <= 0) {
+                holder.tvPrice.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
+            } else {
+                holder.tvPrice.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ds_coin_dot, 0, 0, 0);
+            }
+
             Glide.with(holder.itemView)
                     .load(resolveImageModel(holder.itemView, sticker.getImageUrl()))
                     .placeholder(R.drawable.ic_frame_none)
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
-            ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
-                    sticker.getId(), sticker.isVIP(), unlockedStickers);
-            boolean owned = status == ResourceStatusHelper.Status.OWNED;
+
             holder.tvVipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
             holder.tvOwnedBadge.setVisibility(View.VISIBLE);
             holder.tvOwnedBadge.setText(status.getLabel());
-            holder.btnBuy.setEnabled(!owned);
-            holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
-            styleBuyButton(holder, owned);
+
+            String ctaText = ResourceStatusHelper.getCtaText(status, isUserVip);
+            holder.btnBuy.setText(ctaText);
+            holder.btnBuy.setEnabled(true);
+            styleBuyButton(holder, status, isUserVip);
 
             holder.itemView.setOnClickListener(v -> {
                 if (detailsListener != null) {
@@ -197,11 +276,35 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
         }
     }
 
-    /** Primary coral CTA when purchasable; quiet tonal state when already owned. */
-    private static void styleBuyButton(@NonNull ViewHolder holder, boolean owned) {
-        android.content.Context c = holder.itemView.getContext();
-        holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                ContextCompat.getColor(c, owned ? R.color.ds_primary_soft : R.color.ds_accent)));
-        holder.btnBuy.setTextColor(ContextCompat.getColor(c, owned ? R.color.ds_primary : R.color.ds_on_accent));
+    private static void styleBuyButton(@NonNull ViewHolder holder, @NonNull ResourceStatusHelper.Status status, boolean isUserVip) {
+        Context c = holder.itemView.getContext();
+        int bgColor;
+        int textColor;
+
+        switch (status) {
+            case OWNED:
+            case FREE:
+                bgColor = R.color.ds_primary_soft;
+                textColor = R.color.ds_primary;
+                break;
+            case VIP:
+                if (isUserVip) {
+                    bgColor = R.color.ds_gold_soft;
+                    textColor = R.color.ds_ink;
+                } else {
+                    bgColor = R.color.vip_gold;
+                    textColor = R.color.ds_ink;
+                }
+                break;
+            case NOT_PURCHASED:
+            default:
+                bgColor = R.color.ds_accent;
+                textColor = R.color.ds_on_accent;
+                break;
+        }
+
+        holder.btnBuy.setBackgroundTintList(ColorStateList.valueOf(
+                ContextCompat.getColor(c, bgColor)));
+        holder.btnBuy.setTextColor(ContextCompat.getColor(c, textColor));
     }
 }

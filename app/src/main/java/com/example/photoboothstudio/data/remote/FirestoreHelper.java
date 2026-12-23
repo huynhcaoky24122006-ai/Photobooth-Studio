@@ -578,7 +578,24 @@ public class FirestoreHelper {
     }
 
     public void getAllFrames(@NonNull FirestoreCallback<List<Frame>> callback) {
-        fetchList(db.collection(COL_FRAMES), Frame.class, callback);
+        fetchList(db.collection(COL_FRAMES), Frame.class, new FirestoreCallback<List<Frame>>() {
+            @Override
+            public void onSuccess(List<Frame> frames) {
+                if (frames != null) {
+                    for (Frame f : frames) {
+                        if (!f.isVIP() && f.getPriceInCoins() > 10) {
+                            f.setPriceInCoins(10);
+                        }
+                    }
+                }
+                callback.onSuccess(frames);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                callback.onError(message);
+            }
+        });
     }
 
     /** Ghi Sticker (Admin upload). Document id = Sticker.id. */
@@ -593,7 +610,24 @@ public class FirestoreHelper {
     }
 
     public void getAllStickers(@NonNull FirestoreCallback<List<Sticker>> callback) {
-        fetchList(db.collection(COL_STICKERS), Sticker.class, callback);
+        fetchList(db.collection(COL_STICKERS), Sticker.class, new FirestoreCallback<List<Sticker>>() {
+            @Override
+            public void onSuccess(List<Sticker> stickers) {
+                if (stickers != null) {
+                    for (Sticker s : stickers) {
+                        if (!s.isVIP() && s.getPriceInCoins() > 10) {
+                            s.setPriceInCoins(10);
+                        }
+                    }
+                }
+                callback.onSuccess(stickers);
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                callback.onError(message);
+            }
+        });
     }
 
     // ==================== PHOTO ====================
