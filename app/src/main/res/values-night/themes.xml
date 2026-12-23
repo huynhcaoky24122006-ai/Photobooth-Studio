@@ -1,7 +1,22 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Screens are designed light-only; night mode uses the same design-system mapping. -->
     <style name="Base.Theme.PhotoboothStudio" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+        <item name="colorPrimary">@color/ds_primary</item>
+        <item name="colorOnPrimary">@color/ds_on_accent</item>
+        <item name="colorPrimaryContainer">@color/ds_primary_soft</item>
+        <item name="colorOnPrimaryContainer">@color/ds_ink</item>
+        <item name="colorSecondary">@color/ds_accent</item>
+        <item name="colorOnSecondary">@color/ds_on_accent</item>
+        <item name="colorSecondaryContainer">@color/ds_accent_soft</item>
+        <item name="colorOnSecondaryContainer">@color/ds_ink</item>
+        <item name="colorTertiary">@color/ds_gold</item>
+        <item name="colorError">@color/ds_danger</item>
+        <item name="colorOutline">@color/ds_outline_strong</item>
+        <item name="android:colorBackground">@color/ds_paper</item>
+        <item name="colorSurface">@color/ds_surface</item>
+        <item name="colorOnSurface">@color/ds_ink</item>
+        <item name="colorOnSurfaceVariant">@color/ds_ink_secondary</item>
+        <item name="materialCardViewStyle">@style/DS.CardDefault</item>
     </style>
-</resources>
+
+    </resources>

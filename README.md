@@ -1,85 +1,81 @@
-# 📸 Photobooth Studio - Smart Mobile Application
+# 📸 Photobooth Studio
 
-> Một ứng dụng chụp ảnh Photobooth thông minh trên di động tích hợp nhận diện khuôn mặt, chỉnh sửa ảnh trực quan, lưu trữ kho ảnh cá nhân và quản lý tài nguyên động từ Admin.
+Ứng dụng photobooth trên Android: chụp ảnh theo bố cục (1 ô, dải 3 ô, lưới 2×2), hiệu ứng khuôn mặt thời gian thực,
+chỉnh sửa với khung/sticker/bộ lọc, xuất ảnh kèm mã QR, kho ảnh thành viên, cửa hàng xu và trang quản trị.
 
----
+## Tính năng
 
-## 📌 Tổng Quan Dự Án
+**Chụp ảnh & hiệu ứng khuôn mặt (MediaPipe)**
+- Camera trước/sau với CameraX, đếm ngược, nhiều bố cục ảnh ghép.
+- MediaPipe Face Landmarker (478 điểm mốc, tối đa 3 khuôn mặt), chạy trên thiết bị, không cần mạng.
+- Hiệu ứng: Kính, Tai mèo, Mũ ếch, Heo con, Mèo máy (phụ kiện vẽ theo điểm mốc) và Mắt to, Miệng to,
+  Mắt & miệng to, Mặt hài (biến dạng khuôn mặt bằng shader GPU trên preview, CPU trên ảnh chụp).
+- Hiệu ứng được áp dụng lại trên ảnh chụp thật (chế độ IMAGE), không chỉ trên preview.
 
-**Photobooth Studio** là giải pháp phần mềm toàn diện tái hiện trải nghiệm chụp ảnh photobooth thực tế ngay trên thiết bị di động. Hệ thống không chỉ hỗ trợ các luồng chụp ảnh, ghép khung, dán sticker cơ bản mà còn giải quyết bài toán vận hành thực tế thông qua cơ chế phân quyền tài khoản, mã QR tải ảnh bảo mật có thời hạn và hệ thống quản trị nội dung linh hoạt (CMS).
+**Chỉnh sửa & xuất ảnh**
+- Khung ảnh PNG theo bố cục, sticker kéo/thả/xoay/phóng to, bộ lọc màu.
+- Kết quả: lưu ảnh, in ảnh, mã QR (ZXing) để khách tải ảnh tạm thời có thời hạn.
 
-### 👥 Nhóm Người Dùng Chính:
-- **Guest (Khách):** Chụp ảnh theo layout, tùy chỉnh bộ lọc/sticker, xuất ảnh và quét QR code để tải ảnh tạm thời.
-- **Member (Thành viên):** Đăng nhập, lưu trữ kho ảnh cá nhân, tải lại/in lại ảnh, đánh dấu yêu thích và sử dụng các tài nguyên đặc quyền (VIP).
-- **Admin (Quản trị viên):** Quản lý tài nguyên thiết kế (Frame/Sticker), phân quyền VIP, quản lý người dùng và theo dõi biểu đồ thống kê hệ thống.
+**Thành viên, cửa hàng & quản trị**
+- Đăng nhập/đăng ký Firebase Auth, quên mật khẩu bằng OTP gửi qua email.
+- Kho ảnh cá nhân, ảnh nổi bật (Featured), điểm danh hằng ngày nhận xu, mua khung/sticker bằng xu.
+- Admin: quản lý người dùng (VIP, khóa tài khoản, cộng xu), quản lý tài nguyên, dashboard.
+- Mọi thao tác đổi số dư/quyền chạy trên Cloud Functions (callable); client không tự ghi `coins`, `vip`, `role`.
 
----
+## Công nghệ
 
-## 🔥 Tính Năng Nổi Bật (Key Features)
+| Phần | Chi tiết |
+|---|---|
+| Ngôn ngữ | **Java 11** (không Kotlin, không OpenCV) |
+| Android | minSdk 28, compile/target SDK 37, AGP 9.3.3, Gradle 9.6 (JDK 25 cho daemon) |
+| Camera | CameraX 1.4.2: Preview, ImageCapture, ImageAnalysis RGBA_8888, `CameraEffect` cho warp GPU (OpenGL ES 2.0) |
+| Khuôn mặt | MediaPipe tasks-vision 1.5.0, model `app/src/main/assets/face_landmarker.task`; ML Kit chỉ là dự phòng khung mặt |
+| UI | XML layouts, Material 3, design system `ds_*`, Glide, Room (cache), RecyclerView |
+| Backend | Firebase Auth, Firestore, Storage, Cloud Functions Gen 2 (Node.js 24, `us-central1`), Nodemailer |
+| Kiểm thử | JUnit 4 + Robolectric 4.17 (JVM), instrumented test với model thật, test rules bằng Firebase emulator |
 
-### 1. 🤖 Photobooth Thông Minh với AI/Computer Vision
-- **Phát hiện khuôn mặt thời gian thực:** Nhận diện vị trí khuôn mặt trực tiếp trên camera preview.
-- **Căn chỉnh tự động & Gợi ý góc chụp:** Đưa ra các chỉ dẫn thông minh *(“Dịch sang trái”, “Đưa mặt vào khung”)* dựa trên layout đã chọn và tự động crop/căn giữa khuôn mặt tối ưu.
+## Cấu trúc thư mục
 
-### 2. 🔒 Tải Ảnh Bằng Mã QR Bảo Mật Có Thời Hạn
-- **Quyền riêng tư tuyệt đối:** Ảnh của Guest được lưu trữ dưới dạng tạm thời.
-- **Token mã hóa & Tự động hết hạn:** Sinh mã QR kèm Token giới hạn thời gian (10-30 phút). Sau khi hết hạn, liên kết bị hủy và hệ thống tự động dọn dẹp bộ nhớ.
+```
+app/src/main/java/com/example/photoboothstudio/
+  features/camera/          CameraActivity, chọn bố cục/hiệu ứng
+  features/camera/face/     MediaPipe engine, tracking, mapping toạ độ, phụ kiện, warp, xử lý ảnh chụp
+  features/camera/face/gpu/ CameraEffect + shader warp trên preview
+  features/editor|export/   chỉnh sửa, kết quả, QR, in
+  features/auth|member|rewards|shop|settings|admin/
+  data/ (Room, Firebase, repository) · dialogs/ · models/ · utils/
+functions/                  Cloud Functions (OTP, guest photo, coin, admin, featured)
+firestore.rules, storage.rules, tests/rules/   quy tắc bảo mật và test của chúng
+docs/implementation/        kiến trúc, tiến độ, báo cáo kiểm thử thiết bị, vấn đề đã biết
+```
 
-### 3. 🎨 Hệ Thống Frame & Sticker Động Theo Sự Kiện
-- **Cập nhật Real-time từ Server:** Admin có thể tải lên các Frame/Sticker mới theo sự kiện (Tết, Noel, Sinh nhật, Halloween...) mà **không cần phát hành lại ứng dụng**.
-- **Cơ chế Phân Cấp Dịch Vụ (VIP System):** Tài nguyên được phân loại `FREE` hoặc `VIP`. Member VIP có thể mở khóa các mẫu khung hình và sticker độc quyền.
+Tài liệu kỹ thuật chi tiết: [`docs/implementation/ARCHITECTURE.md`](docs/implementation/ARCHITECTURE.md),
+[`PROGRESS.md`](docs/implementation/PROGRESS.md), [`KNOWN_ISSUES.md`](docs/implementation/KNOWN_ISSUES.md).
 
----
+## Cài đặt & chạy
 
-## 🚀 Lộ Trình Phát Triển (Development Roadmap)
+Yêu cầu: Android Studio bản mới (hỗ trợ AGP 9.3), Android SDK 37, thiết bị Android 9 (API 28) trở lên.
+`app/google-services.json` phải khớp với dự án Firebase.
 
-- [x] **Giai đoạn 1: Nền tảng & Chụp ảnh cơ bản (MVP)**
-  - Luồng Camera preview, chọn layout, đếm ngược 3s, ghép ảnh theo grid layout.
-- [x] **Giai đoạn 2: Bộ Chỉnh Sửa Ảnh Trực Quan**
-  - Tích hợp bộ lọc màu (Filter), chèn Frame PNG, thao tác Sticker (Kéo, thả, phóng to, xoay).
-- [x] **Giai đoạn 3: Xuất Ảnh, Tạo QR Code & In Ảnh**
-  - Xử lý lưu ảnh, sinh QR code tải ảnh có hiệu lực theo thời gian và tích hợp luồng in.
-- [ ] **Giai đoạn 4: Quản Lý Tài Khoản Member & Kho Ảnh**
-  - Đăng ký/Đăng nhập, quản lý Profile, Sync kho ảnh cá nhân.
-- [ ] **Giai đoạn 5: Hệ Thống VIP & Admin CMS**
-  - Dashboard Admin upload/quản lý tài nguyên động, cấu hình gói VIP.
-- [ ] **Giai đoạn 6: Quản Lý Người Dùng & Thống Kê**
-  - Biểu đồ thống kê số lượng ảnh chụp, quản lý/khóa tài khoản vi phạm.
-- [ ] **Giai đoạn 7: Testing, Optimization & Demo**
-  - Tối ưu hóa bộ nhớ Bitmap, Cache tài nguyên và kiểm thử bảo mật.
+```powershell
+.\gradlew.bat clean testDebugUnitTest assembleDebug lintDebug
+adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
+```
 
----
+Test quy tắc bảo mật (cần Firebase CLI và emulator):
 
-## 🛠️ Công Nghệ Sử Dụng (Tech Stack)
+```powershell
+cd tests\rules; npm install; firebase emulators:exec --only firestore,storage "npm test"
+```
 
-### **Mobile App (Frontend)**
-- **Language:** Java / Kotlin (Android Studio)
-- **Camera API:** CameraX / Camera2 API
-- **Computer Vision:** Google ML Kit / OpenCV (Face Detection)
-- **UI/UX:** XML Layouts, Custom Views, Glide/Picasso (Image Loading)
+## Cloud Functions & bí mật
 
-### **Backend & Database**
-- **Cloud/Backend:** Node.js / Firebase (Authentication, Realtime Database, Cloud Storage)
-- **Storage:** Firebase Storage / Amazon S3 (Lưu trữ ảnh & asset PNG)
+Thông tin đăng nhập Gmail cho email OTP được đọc từ **Firebase Secret Manager**, không nằm trong mã nguồn:
 
----
+```powershell
+firebase functions:secrets:set GMAIL_USER
+firebase functions:secrets:set GMAIL_APP_PASSWORD
+```
 
-## 📸 Demo & Giao Diện Ứng Dụng
-
-| Màn hình Chụp ảnh | Bộ chỉnh sửa Sticker | Màn hình QR Code |
-| :---: | :---: | :---: |
-| *(Thêm hình ảnh/GIF demo ở đây)* | *(Thêm hình ảnh/GIF demo ở đây)* | *(Thêm hình ảnh/GIF demo ở đây)* |
-
----
-
-## ⚙️ Cài Đặt & Khởi Chạy (Installation)
-
-### **Yêu cầu hệ thống:**
-* Android Studio Jellyfish (hoặc mới hơn)
-* JDK 17 / Android SDK version 24+ (Android 7.0 trở lên)
-* Đã cấu hình file `google-services.json` (nếu dùng Firebase)
-
-### **Các bước thực hiện:**
-1. Clone repository về máy:
-   ```bash
-   git clone [https://github.com/username/Photobooth-Studio.git](https://github.com/username/Photobooth-Studio.git)
+Chỉ deploy (`firebase deploy --only functions`) khi đã được chủ dự án cho phép.
+Không commit khóa API, tài khoản dịch vụ, mật khẩu hay email người dùng.

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vector redraw of img_coin.png (31x25 pixel art, kept as is): two stacked gold coins with sparkles.
+     Same composition and palette, sharp at any size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="62dp"
+    android:height="50dp"
+    android:viewportWidth="62"
+    android:viewportHeight="50">
+
+    <!-- Sparkles -->
+    <path android:fillColor="#F7B23B" android:pathData="M5,1h2.4v8.5h-2.4z" />
+    <path android:fillColor="#F7B23B" android:pathData="M48.8,15.5h2.4v4.3h4.3v2.4h-4.3v4.3h-2.4v-4.3h-4.3v-2.4h4.3z" />
+    <path android:fillColor="#F7B23B" android:pathData="M2,42.8h8v2.4h-8z" />
+    <path android:fillColor="#FBD27A" android:pathData="M8,47h3v2h-3z" />
+
+    <!-- Lower coin -->
+    <group android:pivotX="34" android:pivotY="34" android:rotation="-6">
+        <path android:fillColor="#E7862A"
+            android:pathData="M17,32 L17,38 A17,8 0 0,0 51,38 L51,32 Z" />
+        <path android:fillColor="#E7862A" android:pathData="M17,38a17,8 0,1 0,34 0a17,8 0,1 0,-34 0z" />
+        <path android:strokeColor="#C2621A" android:strokeWidth="1.6" android:strokeLineCap="round"
+            android:pathData="M21,40.5v3 M26,42.3v3.2 M31,43.2v3.3 M36.5,43.2v3.3 M42,42.3v3.2 M47,40.5v3" />
+        <path android:fillColor="#FFC83D" android:pathData="M17,32a17,8 0,1 0,34 0a17,8 0,1 0,-34 0z" />
+        <path android:fillColor="#FBB12E" android:pathData="M21.5,32a12.5,5.4 0,1 0,25 0a12.5,5.4 0,1 0,-25 0z" />
+        <path android:fillColor="#FFD965" android:pathData="M24,30.8a10,3.6 0,0 1,17 -1.2a11,4.6 0,0 0,-17 1.2z" />
+    </group>
+
+    <!-- Upper coin -->
+    <group android:pivotX="21" android:pivotY="17" android:rotation="-18">
+        <path android:fillColor="#E7862A"
+            android:pathData="M5,15 L5,21 A16,8 0 0,0 37,21 L37,15 Z" />
+        <path android:fillColor="#E7862A" android:pathData="M5,21a16,8 0,1 0,32 0a16,8 0,1 0,-32 0z" />
+        <path android:strokeColor="#C2621A" android:strokeWidth="1.6" android:strokeLineCap="round"
+            android:pathData="M9,23.5v3 M14,25.3v3.2 M19,26.2v3.3 M24,26.2v3.3 M29,25.3v3.2 M33.5,23.5v3" />
+        <path android:fillColor="#FFC83D" android:pathData="M5,15a16,8 0,1 0,32 0a16,8 0,1 0,-32 0z" />
+        <path android:fillColor="#FBB12E" android:pathData="M9.2,15a11.8,5.4 0,1 0,23.6 0a11.8,5.4 0,1 0,-23.6 0z" />
+        <path android:fillColor="#FFD965" android:pathData="M11.5,13.8a9.5,3.6 0,0 1,16 -1.2a10.5,4.6 0,0 0,-16 1.2z" />
+    </group>
+</vector>

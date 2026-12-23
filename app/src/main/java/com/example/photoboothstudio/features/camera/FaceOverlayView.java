@@ -3,7 +3,6 @@ package com.example.photoboothstudio.features.camera;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
@@ -19,8 +18,8 @@ import java.util.List;
 
 /**
  * FaceOverlayView - vẽ khung quanh khuôn mặt và tính gợi ý căn chỉnh.
- * Toạ độ ảnh phân tích được quy đổi sang toạ độ view theo kiểu FILL_CENTER
- * (giống PreviewView mặc định). Camera sau nên không cần lật gương.
+ * Khung nhận vào đã ở toạ độ view (CameraActivity quy đổi bằng ma trận sensor → view của
+ * PreviewView, nên đã tính cả crop, xoay và lật gương camera trước).
  */
 public class FaceOverlayView extends View {
 
@@ -38,7 +37,7 @@ public class FaceOverlayView extends View {
     private final Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<RectF> boxes = new ArrayList<>();
     private Hint hint = Hint.NO_FACE;
-    private boolean frontCamera = false;
+    private boolean drawBoxes = true;
 
     public FaceOverlayView(Context context) {
         this(context, null);
@@ -52,39 +51,31 @@ public class FaceOverlayView extends View {
         boxPaint.setStrokeCap(Paint.Cap.ROUND);
     }
 
-    public void setFrontCamera(boolean frontCamera) {
-        this.frontCamera = frontCamera;
+    /** Bật/tắt vẽ khung góc (tắt khi đang dùng hiệu ứng khuôn mặt để không che phụ kiện). */
+    public void setDrawBoxes(boolean drawBoxes) {
+        if (this.drawBoxes != drawBoxes) {
+            this.drawBoxes = drawBoxes;
+            invalidate();
+        }
     }
 
-    /** Cập nhật khuôn mặt mới nhất, vẽ lại và trả về gợi ý căn chỉnh. */
+    /**
+     * Cập nhật khuôn mặt mới nhất (đã quy đổi sẵn sang toạ độ của view này, gồm cả lật gương
+     * camera trước), vẽ lại và trả về gợi ý căn chỉnh.
+     */
     @NonNull
-    public Hint update(@Nullable List<Rect> faces, int imageWidth, int imageHeight) {
+    public Hint updateViewRects(@Nullable List<RectF> viewRects) {
         boxes.clear();
         int vw = getWidth();
         int vh = getHeight();
-        if (faces == null || faces.isEmpty() || vw <= 0 || vh <= 0
-                || imageWidth <= 0 || imageHeight <= 0) {
+        if (viewRects == null || viewRects.isEmpty() || vw <= 0 || vh <= 0) {
             hint = Hint.NO_FACE;
             invalidate();
             return hint;
         }
-
-        float scale = Math.max(vw / (float) imageWidth, vh / (float) imageHeight);
-        float dx = (vw - imageWidth * scale) / 2f;
-        float dy = (vh - imageHeight * scale) / 2f;
-        for (Rect r : faces) {
-            float left = r.left * scale + dx;
-            float right = r.right * scale + dx;
-            if (frontCamera) {
-                float mirroredLeft = vw - right;
-                float mirroredRight = vw - left;
-                left = mirroredLeft;
-                right = mirroredRight;
-            }
-            boxes.add(new RectF(left, r.top * scale + dy,
-                    right, r.bottom * scale + dy));
+        for (RectF r : viewRects) {
+            boxes.add(new RectF(r));
         }
-
         hint = computeHint(vw, vh);
         invalidate();
         return hint;
@@ -125,6 +116,9 @@ public class FaceOverlayView extends View {
         boxPaint.setColor(hint == Hint.GOOD
                 ? ContextCompat.getColor(getContext(), R.color.coral_pink)
                 : 0xFFFFFFFF);
+        if (!drawBoxes) {
+            return;
+        }
         for (RectF box : boxes) {
             drawCorners(canvas, box);
         }

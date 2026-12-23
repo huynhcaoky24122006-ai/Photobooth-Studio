@@ -1,14 +1,18 @@
 package com.example.photoboothstudio.features.camera;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.Manifest;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,11 +23,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
@@ -46,13 +50,24 @@ import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.local.SharedPrefManager;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.auth.WelcomeActivity;
+import com.example.photoboothstudio.features.camera.face.EngineStateMachine;
+import com.example.photoboothstudio.features.camera.face.FaceEffect;
+import com.example.photoboothstudio.features.camera.face.FaceEffectOverlayView;
+import com.example.photoboothstudio.features.camera.face.FaceFrame;
+import com.example.photoboothstudio.features.camera.face.FaceFrameAnalyzer;
+import com.example.photoboothstudio.features.camera.face.FaceGeometry;
+import com.example.photoboothstudio.features.camera.face.FaceLandmarkerConfig;
+import com.example.photoboothstudio.features.camera.face.FaceLandmarkerEngine;
+import com.example.photoboothstudio.features.camera.face.Mat3;
+import com.example.photoboothstudio.features.camera.face.PhotoFaceEffectProcessor;
+import com.example.photoboothstudio.features.camera.face.gpu.FaceWarpCameraEffect;
+import com.example.photoboothstudio.features.camera.face.gpu.FaceWarpSurfaceProcessor;
 import com.example.photoboothstudio.features.editor.EditorActivity;
 import com.example.photoboothstudio.models.LayoutConfig;
 import com.example.photoboothstudio.models.LayoutGeometry;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.PermissionHelper;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.nio.ByteBuffer;
@@ -60,6 +75,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * CameraActivity - màn hình chụp ảnh dùng chung cho Guest và Member.
@@ -75,14 +91,27 @@ public class CameraActivity extends AppCompatActivity {
     private static final int COUNTDOWN_LONG_SECONDS = 5;
     private static final long COUNTDOWN_INTERVAL = 1000L;
     private static final long NEXT_SHOT_DELAY = 600L;
+    private static final String TAG = "CameraActivity";
+    /** Overlay/hint are cleared if no face result arrives for this long. */
+    private static final long FACE_RESULT_STALE_MS = 400L;
 
     private FrameLayout cameraStageContainer;
     private PreviewView previewView;
     private FaceOverlayView faceOverlay;
+    private FaceEffectOverlayView faceEffectOverlay;
+    private RecyclerView rvEffects;
+    private EffectPickerAdapter effectAdapter;
+    private TextView tabEffectsAll;
+    private TextView tabEffectsAccessory;
+    private TextView tabEffectsWarp;
+    private View effectTabs;
+    private View topBar;
+    private View flashView;
+    private TextView tvEffectName;
     private TextView tvFaceHint;
     private ImageButton btnBack;
     private ImageButton btnSwitchCamera;
-    private FloatingActionButton btnCapture;
+    private ImageButton btnCapture;
     private TextView tvCountdown;
     private RecyclerView rvLayouts;
     private LinearLayout layoutPanel;
@@ -91,8 +120,26 @@ public class CameraActivity extends AppCompatActivity {
     private ProcessCameraProvider cameraProvider;
     private ImageCapture imageCapture;
     private ImageAnalysis imageAnalysis;
-    private FaceAnalyzer faceAnalyzer;
     private ExecutorService cameraExecutor;
+    /** Decode, photo effects, collage and PNG save; never the main thread. */
+    private ExecutorService photoExecutor;
+
+    // ---- Face effects (Task 1–8) ----
+    private FaceLandmarkerEngine liveEngine;
+    private FaceFrameAnalyzer faceFrameAnalyzer;
+    private PhotoFaceEffectProcessor photoEffectProcessor;
+    private FaceWarpSurfaceProcessor gpuProcessor;
+    private FaceWarpCameraEffect gpuEffect;
+    /** Set when GPU init or the bound effect failed; preview then runs without the GPU effect. */
+    private boolean gpuDisabled;
+    private boolean gpuInitDone;
+    private volatile FaceEffect currentEffect = FaceEffect.NONE;
+    private FaceFrame latestFaceFrame;
+    private volatile boolean destroyed;
+    private boolean composingCollage;
+    private boolean pendingRebind;
+    private int captureSessionId;
+    private final Runnable clearStaleFacesRunnable = this::clearStaleFaces;
     private CountdownTimer countdownTimer;
 
     private final List<Bitmap> capturedShots = new ArrayList<>();
@@ -127,7 +174,7 @@ public class CameraActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        SystemBars.enableDark(this);
         setContentView(R.layout.activity_camera);
 
         cameraStageContainer = findViewById(R.id.cameraStageContainer);
@@ -141,11 +188,40 @@ public class CameraActivity extends AppCompatActivity {
         rvLayouts = findViewById(R.id.rvLayouts);
         layoutPanel = findViewById(R.id.layoutPanel);
         chipGroupCountdown = findViewById(R.id.chipGroupCountdown);
+        faceEffectOverlay = findViewById(R.id.faceEffectOverlay);
+        rvEffects = findViewById(R.id.rvEffects);
+        tabEffectsAll = findViewById(R.id.tabEffectsAll);
+        tabEffectsAccessory = findViewById(R.id.tabEffectsAccessory);
+        tabEffectsWarp = findViewById(R.id.tabEffectsWarp);
+        effectTabs = findViewById(R.id.effectTabs);
+        topBar = findViewById(R.id.topBar);
+        flashView = findViewById(R.id.flashView);
+        tvEffectName = findViewById(R.id.tvEffectName);
 
         applyWindowInsets();
 
         cameraExecutor = Executors.newSingleThreadExecutor();
-        faceAnalyzer = new FaceAnalyzer(this::onFacesDetected);
+        photoExecutor = Executors.newSingleThreadExecutor();
+        liveEngine = new FaceLandmarkerEngine(this, FaceLandmarkerConfig.live(), new FaceLandmarkerEngine.LiveListener() {
+            @Override
+            public void onLiveResult(long timestampMs, @NonNull List<com.example.photoboothstudio.features.camera.face.FaceMesh> faces) {
+                FaceFrameAnalyzer analyzer = faceFrameAnalyzer;
+                if (analyzer != null) {
+                    analyzer.onLiveResult(timestampMs, faces);
+                }
+            }
+
+            @Override
+            public void onLiveError(@NonNull String message) {
+                FaceFrameAnalyzer analyzer = faceFrameAnalyzer;
+                if (analyzer != null) {
+                    analyzer.onLiveError(message);
+                }
+            }
+        });
+        faceFrameAnalyzer = new FaceFrameAnalyzer(liveEngine, this::onFaceFrameFromAnalyzer);
+        photoEffectProcessor = new PhotoFaceEffectProcessor(this);
+        initFaceEngines();
 
         if (savedInstanceState != null) {
             selectedFrameId = savedInstanceState.getString(EXTRA_SELECTED_FRAME_ID);
@@ -169,6 +245,7 @@ public class CameraActivity extends AppCompatActivity {
         setupLayoutList();
         setupStageLayoutObserver();
         setupCountdownChips();
+        setupEffectChips();
         setupListeners();
 
         if (PermissionHelper.hasCameraPermission(this)) {
@@ -193,24 +270,8 @@ public class CameraActivity extends AppCompatActivity {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
 
-            ViewGroup.MarginLayoutParams backParams =
-                    (ViewGroup.MarginLayoutParams) btnBack.getLayoutParams();
-            backParams.leftMargin = dp(12) + systemBars.left;
-            backParams.topMargin = dp(12) + systemBars.top;
-            btnBack.setLayoutParams(backParams);
-
-            if (btnSwitchCamera != null) {
-                ViewGroup.MarginLayoutParams switchParams =
-                        (ViewGroup.MarginLayoutParams) btnSwitchCamera.getLayoutParams();
-                switchParams.topMargin = dp(12) + systemBars.top;
-                btnSwitchCamera.setLayoutParams(switchParams);
-            }
-
-            ViewGroup.MarginLayoutParams chipParams =
-                    (ViewGroup.MarginLayoutParams) chipGroupCountdown.getLayoutParams();
-            chipParams.rightMargin = dp(12) + systemBars.right;
-            chipParams.topMargin = dp(12) + systemBars.top;
-            chipGroupCountdown.setLayoutParams(chipParams);
+            topBar.setPadding(dp(16) + systemBars.left, dp(8) + systemBars.top,
+                    dp(16) + systemBars.right, dp(8));
 
             layoutPanel.setPadding(
                     layoutPanel.getPaddingLeft(),
@@ -277,7 +338,7 @@ public class CameraActivity extends AppCompatActivity {
 
         // Bind lại CameraX sau khi previewView đã có kích thước ô mới
         if (cameraProvider != null) {
-            previewView.post(this::bindCameraUseCases);
+            previewView.post(this::requestRebind);
         }
     }
 
@@ -289,7 +350,7 @@ public class CameraActivity extends AppCompatActivity {
         params.leftMargin = Math.round(rect.left);
         params.topMargin = Math.round(rect.top);
         cellContainer.setLayoutParams(params);
-        cellContainer.setBackgroundColor(Color.parseColor("#1E1E1E"));
+        cellContainer.setBackgroundColor(ContextCompat.getColor(this, R.color.ds_dark_raised));
 
         TextView tvPlaceholder = new TextView(this);
         FrameLayout.LayoutParams phParams = new FrameLayout.LayoutParams(
@@ -298,8 +359,8 @@ public class CameraActivity extends AppCompatActivity {
                 Gravity.CENTER);
         tvPlaceholder.setLayoutParams(phParams);
         tvPlaceholder.setText(String.valueOf(index + 1));
-        tvPlaceholder.setTextColor(Color.parseColor("#88FFFFFF"));
-        tvPlaceholder.setTextSize(22);
+        tvPlaceholder.setTextColor(ContextCompat.getColor(this, R.color.ds_dark_text_tertiary));
+        tvPlaceholder.setTextSize(28);
         tvPlaceholder.setTypeface(null, Typeface.BOLD);
 
         ImageView ivCaptured = new ImageView(this);
@@ -325,6 +386,7 @@ public class CameraActivity extends AppCompatActivity {
         if (currentSlotRects.isEmpty() || cellHolders.isEmpty()) {
             previewView.setVisibility(View.INVISIBLE);
             faceOverlay.setVisibility(View.INVISIBLE);
+            faceEffectOverlay.setVisibility(View.INVISIBLE);
             return;
         }
 
@@ -347,8 +409,19 @@ public class CameraActivity extends AppCompatActivity {
         faceOverlay.setLayoutParams(overlayParams);
         faceOverlay.setVisibility(capturing ? View.GONE : View.VISIBLE);
 
+        FrameLayout.LayoutParams effectParams = new FrameLayout.LayoutParams(
+                Math.max(1, Math.round(activeRect.width())),
+                Math.max(1, Math.round(activeRect.height())));
+        effectParams.leftMargin = Math.round(activeRect.left);
+        effectParams.topMargin = Math.round(activeRect.top);
+        faceEffectOverlay.setLayoutParams(effectParams);
+        faceEffectOverlay.setVisibility(View.VISIBLE);
+        // The analysis/overlay of the previous cell position is no longer valid.
+        faceEffectOverlay.clear();
+
         previewView.bringToFront();
         faceOverlay.bringToFront();
+        faceEffectOverlay.bringToFront();
 
         for (int i = 0; i < cellHolders.size(); i++) {
             CellViewHolder holder = cellHolders.get(i);
@@ -357,8 +430,8 @@ public class CameraActivity extends AppCompatActivity {
             border.setColor(Color.TRANSPARENT);
             border.setStroke(
                     dp(isActive ? 3 : 1),
-                    isActive ? ContextCompat.getColor(this, R.color.coral_pink)
-                            : Color.parseColor("#66FFFFFF"));
+                    isActive ? ContextCompat.getColor(this, R.color.ds_accent)
+                            : ContextCompat.getColor(this, R.color.ds_dark_outline));
             holder.borderView.setBackground(border);
             holder.borderView.bringToFront();
         }
@@ -404,10 +477,14 @@ public class CameraActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> navigateBack());
-        if (btnSwitchCamera != null) {
-            btnSwitchCamera.setOnClickListener(v -> switchCameraLens());
-        }
-        btnCapture.setOnClickListener(v -> startCaptureSequence());
+        btnCapture.setOnClickListener(v -> {
+            haptic(v, android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            startCaptureSequence();
+        });
+        btnSwitchCamera.setOnClickListener(v -> {
+            v.animate().rotationBy(180f).setDuration(280).start();
+            switchCameraLens();
+        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -420,7 +497,7 @@ public class CameraActivity extends AppCompatActivity {
     }
 
     private void switchCameraLens() {
-        if (capturing || cameraProvider == null) return;
+        if (capturing || composingCollage || cameraProvider == null) return;
 
         int nextFacing = (currentLensFacing == CameraSelector.LENS_FACING_BACK)
                 ? CameraSelector.LENS_FACING_FRONT
@@ -430,13 +507,199 @@ public class CameraActivity extends AppCompatActivity {
             CameraSelector selector = new CameraSelector.Builder().requireLensFacing(nextFacing).build();
             if (cameraProvider.hasCamera(selector)) {
                 currentLensFacing = nextFacing;
+                clearFaceUi();
                 bindCameraUseCases();
             } else {
                 Toast.makeText(this, "Camera này không khả dụng trên thiết bị.", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
+            Log.e(TAG, "Switch camera failed", e);
             Toast.makeText(this, "Không thể chuyển camera: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // ================= Face engines =================
+
+    /**
+     * Initializes the GPU warp processor and the live Face Landmarker on the camera executor, and
+     * warms up the photo processor on the photo executor. All failures are non-fatal: the camera
+     * keeps working, effects that need the failed part are disabled.
+     */
+    private void initFaceEngines() {
+        cameraExecutor.execute(() -> {
+            FaceWarpSurfaceProcessor processor = new FaceWarpSurfaceProcessor(this::onGpuError);
+            boolean gpuOk = processor.initialize();
+            if (!gpuOk) {
+                processor.release();
+            }
+            runOnUiThread(() -> {
+                if (destroyed) {
+                    processor.release();
+                    return;
+                }
+                if (gpuOk) {
+                    gpuProcessor = processor;
+                    gpuProcessor.setEffect(currentEffect, 1f);
+                    gpuEffect = new FaceWarpCameraEffect(processor, this::onGpuEffectError);
+                } else {
+                    gpuDisabled = true;
+                    Log.w(TAG, "GPU face warp unavailable; live Big Eyes/Mouth preview disabled");
+                }
+                gpuInitDone = true;
+                // The first bind waits for this so the effect is included without a re-bind.
+                if (cameraProvider != null) {
+                    requestRebind();
+                }
+            });
+            boolean landmarkerOk = liveEngine.initialize();
+            if (!landmarkerOk) {
+                runOnUiThread(() -> {
+                    if (destroyed) return;
+                    Log.w(TAG, "Live Face Landmarker unavailable: " + liveEngine.getError());
+                    updateEffectChipsAvailability();
+                    Toast.makeText(this, "Hiệu ứng khuôn mặt không khả dụng trên thiết bị này.",
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+        photoExecutor.execute(() -> {
+            if (!photoEffectProcessor.warmUp()) {
+                Log.w(TAG, "Photo face effect processor unavailable; photos are saved without effects");
+            }
+        });
+    }
+
+    /** GL thread → main thread. */
+    private void onGpuError(@NonNull Throwable error) {
+        runOnUiThread(() -> disableGpuEffect("GPU processor error: " + error));
+    }
+
+    /** CameraX effect error listener (GL thread) → main thread. */
+    private void onGpuEffectError(@NonNull Throwable error) {
+        runOnUiThread(() -> disableGpuEffect("CameraEffect error: " + error));
+    }
+
+    private void disableGpuEffect(String reason) {
+        if (destroyed || gpuDisabled) {
+            return;
+        }
+        Log.e(TAG, "Disabling GPU face warp: " + reason);
+        gpuDisabled = true;
+        if (currentEffect.isWarp()) {
+            Toast.makeText(this, "Xem trước biến dạng không khả dụng; ảnh chụp vẫn có hiệu ứng.",
+                    Toast.LENGTH_LONG).show();
+        }
+        requestRebind();
+    }
+
+    private boolean gpuEffectUsable() {
+        return !gpuDisabled && gpuEffect != null && gpuProcessor != null && gpuProcessor.isReady();
+    }
+
+    // ================= Effect selection =================
+
+    private void setupEffectChips() {
+        effectAdapter = new EffectPickerAdapter(this::onEffectSelected);
+        rvEffects.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        rvEffects.setItemAnimator(null);
+        rvEffects.setAdapter(effectAdapter);
+        tabEffectsAll.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.ALL));
+        tabEffectsAccessory.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.ACCESSORY));
+        tabEffectsWarp.setOnClickListener(v -> selectEffectCategory(EffectPickerAdapter.Category.WARP));
+        updateEffectTabs();
+    }
+
+    private void selectEffectCategory(@NonNull EffectPickerAdapter.Category category) {
+        if (capturing || composingCollage) {
+            return;
+        }
+        effectAdapter.setCategory(category);
+        updateEffectTabs();
+        int pos = effectAdapter.positionOf(currentEffect);
+        rvEffects.scrollToPosition(Math.max(0, pos));
+    }
+
+    private void updateEffectTabs() {
+        EffectPickerAdapter.Category c = effectAdapter.getCategory();
+        tabEffectsAll.setSelected(c == EffectPickerAdapter.Category.ALL);
+        tabEffectsAccessory.setSelected(c == EffectPickerAdapter.Category.ACCESSORY);
+        tabEffectsWarp.setSelected(c == EffectPickerAdapter.Category.WARP);
+    }
+
+    private void updateEffectChipsAvailability() {
+        boolean landmarksAvailable = liveEngine.getState() != EngineStateMachine.State.FAILED;
+        effectAdapter.setAvailability(landmarksAvailable, !capturing && !composingCollage);
+        boolean tabsEnabled = !capturing && !composingCollage;
+        tabEffectsAll.setEnabled(tabsEnabled);
+        tabEffectsAccessory.setEnabled(tabsEnabled);
+        tabEffectsWarp.setEnabled(tabsEnabled);
+        if (!landmarksAvailable && currentEffect != FaceEffect.NONE) {
+            selectEffectChip(FaceEffect.NONE);
+        }
+    }
+
+    /** Selects an effect programmatically (same path as a tap on its thumbnail). */
+    private void selectEffectChip(FaceEffect effect) {
+        effectAdapter.setSelected(effect);
+        onEffectSelected(effect);
+    }
+
+    /** Smoothly scrolls the carousel so the selected effect sits in the middle. */
+    private void centerEffect(@NonNull FaceEffect effect) {
+        int pos = effectAdapter.positionOf(effect);
+        RecyclerView.LayoutManager lm = rvEffects.getLayoutManager();
+        if (pos < 0 || lm == null) {
+            return;
+        }
+        androidx.recyclerview.widget.LinearSmoothScroller scroller =
+                new androidx.recyclerview.widget.LinearSmoothScroller(this) {
+                    @Override
+                    public int calculateDtToFit(int viewStart, int viewEnd, int boxStart, int boxEnd,
+                                                int snapPreference) {
+                        return (boxStart + (boxEnd - boxStart) / 2) - (viewStart + (viewEnd - viewStart) / 2);
+                    }
+                };
+        scroller.setTargetPosition(pos);
+        lm.startSmoothScroll(scroller);
+    }
+
+    /** Shows the selected effect's name over the preview for a moment. */
+    private void flashEffectName(@NonNull FaceEffect effect) {
+        tvEffectName.animate().cancel();
+        if (effect == FaceEffect.NONE) {
+            tvEffectName.setAlpha(0f);
+            return;
+        }
+        tvEffectName.setText(effect.getLabel());
+        tvEffectName.setAlpha(0f);
+        tvEffectName.setTranslationY(dp(8));
+        tvEffectName.animate().alpha(1f).translationY(0).setDuration(180)
+                .withEndAction(() -> tvEffectName.animate().alpha(0f).setStartDelay(900)
+                        .setDuration(260).start())
+                .start();
+    }
+
+    private void onEffectSelected(@NonNull FaceEffect effect) {
+        if (capturing || composingCollage) {
+            effectAdapter.setSelected(currentEffect);
+            return;
+        }
+        boolean changed = effect != currentEffect;
+        currentEffect = effect;
+        if (changed) {
+            flashEffectName(effect);
+            centerEffect(effect);
+            haptic(rvEffects, android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+        if (gpuProcessor != null) {
+            gpuProcessor.setEffect(effect, 1f);
+        }
+        faceOverlay.setDrawBoxes(effect == FaceEffect.NONE);
+        if (effect.isWarp() && gpuInitDone && !gpuEffectUsable()) {
+            Toast.makeText(this, "Máy không hỗ trợ xem trước biến dạng; ảnh chụp vẫn áp dụng hiệu ứng.",
+                    Toast.LENGTH_LONG).show();
+        }
+        renderFaceFrame(latestFaceFrame);
     }
 
     // ================= CameraX =================
@@ -449,15 +712,30 @@ public class CameraActivity extends AppCompatActivity {
                 cameraProvider = providerFuture.get();
                 bindCameraUseCases();
             } catch (Exception e) {
+                Log.e(TAG, "Camera provider failed", e);
                 Toast.makeText(this, "Không thể khởi động Camera: " + e.getMessage(),
                         Toast.LENGTH_LONG).show();
             }
         }, ContextCompat.getMainExecutor(this));
     }
 
+    /** Rebinds now, or after the running capture sequence (rebinding replaces ImageCapture). */
+    private void requestRebind() {
+        if (destroyed) return;
+        if (capturing || composingCollage) {
+            pendingRebind = true;
+            return;
+        }
+        bindCameraUseCases();
+    }
+
     @SuppressWarnings("deprecation")
     private void bindCameraUseCases() {
-        if (cameraProvider == null) {
+        if (cameraProvider == null || destroyed) {
+            return;
+        }
+        if (!gpuInitDone) {
+            // initFaceEngines() calls requestRebind() as soon as the GPU check finishes.
             return;
         }
         if (previewView.getWidth() <= 0 || previewView.getHeight() <= 0) {
@@ -469,9 +747,12 @@ public class CameraActivity extends AppCompatActivity {
             previewView.post(this::bindCameraUseCases);
             return;
         }
+        pendingRebind = false;
 
         int rotation = getWindowManager().getDefaultDisplay().getRotation();
-        faceOverlay.setFrontCamera(currentLensFacing == CameraSelector.LENS_FACING_FRONT);
+        boolean front = currentLensFacing == CameraSelector.LENS_FACING_FRONT;
+        faceFrameAnalyzer.setFrontCamera(front);
+        clearFaceUi();
 
         previewView.setScaleType(PreviewView.ScaleType.FILL_CENTER);
         Preview preview = new Preview.Builder().build();
@@ -482,41 +763,172 @@ public class CameraActivity extends AppCompatActivity {
                 .setTargetRotation(rotation)
                 .build();
 
+        // RGBA + rotation enabled: MediaPipe gets an upright RGBA frame (Task 2). Default analysis
+        // resolution (640x480) keeps inference cheap.
         imageAnalysis = new ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .setOutputImageRotationEnabled(true)
                 .setTargetRotation(rotation)
                 .build();
-        imageAnalysis.setAnalyzer(cameraExecutor, faceAnalyzer);
+        imageAnalysis.setAnalyzer(cameraExecutor, faceFrameAnalyzer);
 
         CameraSelector cameraSelector = new CameraSelector.Builder()
                 .requireLensFacing(currentLensFacing)
                 .build();
 
+        boolean withEffect = gpuEffectUsable();
         try {
-            cameraProvider.unbindAll();
-            UseCaseGroup useCaseGroup = new UseCaseGroup.Builder()
-                    .setViewPort(viewPort)
-                    .addUseCase(preview)
-                    .addUseCase(imageCapture)
-                    .addUseCase(imageAnalysis)
-                    .build();
-            cameraProvider.bindToLifecycle(this, cameraSelector, useCaseGroup);
+            bindGroup(cameraSelector, viewPort, preview, withEffect);
         } catch (Exception e) {
-            Toast.makeText(this, "Không thể mở Camera: " + e.getMessage(),
+            Exception failure = e;
+            if (withEffect) {
+                // The normal camera must never depend on the GPU effect.
+                Log.e(TAG, "Bind with GPU effect failed; retrying without it", e);
+                gpuDisabled = true;
+                try {
+                    bindGroup(cameraSelector, viewPort, preview, false);
+                    return;
+                } catch (Exception retry) {
+                    failure = retry;
+                }
+            }
+            Log.e(TAG, "Camera bind failed", failure);
+            Toast.makeText(this, "Không thể mở Camera: " + failure.getMessage(),
                     Toast.LENGTH_LONG).show();
         }
     }
 
+    private void bindGroup(CameraSelector selector, ViewPort viewPort, Preview preview, boolean withEffect) {
+        cameraProvider.unbindAll();
+        UseCaseGroup.Builder builder = new UseCaseGroup.Builder()
+                .setViewPort(viewPort)
+                .addUseCase(preview)
+                .addUseCase(imageCapture)
+                .addUseCase(imageAnalysis);
+        if (withEffect) {
+            builder.addEffect(gpuEffect);
+        }
+        cameraProvider.bindToLifecycle(this, selector, builder.build());
+        Log.i(TAG, "Camera bound (front=" + (currentLensFacing == CameraSelector.LENS_FACING_FRONT)
+                + ", gpuEffect=" + withEffect + ")");
+    }
+
     // ================= Nhận diện khuôn mặt =================
 
-    private void onFacesDetected(@NonNull List<Rect> faces, int imageWidth, int imageHeight) {
-        if (capturing || isFinishing() || isDestroyed()) {
+    /** MediaPipe / ML Kit callback thread. */
+    private void onFaceFrameFromAnalyzer(@NonNull FaceFrame frame) {
+        FaceWarpSurfaceProcessor gpu = gpuProcessor;
+        if (gpu != null) {
+            gpu.setFaceFrame(frame);
+        }
+        runOnUiThread(() -> {
+            if (destroyed || isFinishing()) {
+                return;
+            }
+            latestFaceFrame = frame;
+            renderFaceFrame(frame);
+        });
+    }
+
+    /** Main thread: maps the frame to the preview and updates effect overlay + framing hint. */
+    private void renderFaceFrame(FaceFrame frame) {
+        tvFaceHint.removeCallbacks(clearStaleFacesRunnable);
+        if (frame == null) {
+            clearFaceUi();
             return;
         }
-        FaceOverlayView.Hint hint = faceOverlay.update(faces, imageWidth, imageHeight);
-        tvFaceHint.setText(hintText(hint));
-        tvFaceHint.setVisibility(hint == FaceOverlayView.Hint.GOOD
-                ? View.INVISIBLE : View.VISIBLE);
+        Mat3 bufferToView = null;
+        Matrix sensorToView = previewView.getSensorToViewTransform();
+        float[] s2v = null;
+        if (sensorToView != null) {
+            s2v = new float[9];
+            sensorToView.getValues(s2v);
+        }
+        try {
+            bufferToView = frame.bufferToTarget(s2v, previewView.getWidth(), previewView.getHeight());
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Cannot map face frame to preview", e);
+        }
+        List<FaceGeometry> placed = faceEffectOverlay.render(frame, bufferToView, currentEffect);
+        logMappingDiagnostics(frame, s2v, bufferToView, placed);
+
+        List<RectF> viewBoxes = new ArrayList<>(frame.boxes.size());
+        if (bufferToView != null) {
+            for (float[] b : frame.boxes) {
+                viewBoxes.add(mapBox(bufferToView, b));
+            }
+        }
+        if (!capturing) {
+            FaceOverlayView.Hint hint = faceOverlay.updateViewRects(viewBoxes);
+            String text = hintText(hint);
+            if (hint == FaceOverlayView.Hint.MULTIPLE_FACES && currentEffect != FaceEffect.NONE) {
+                // Multi-face effects are supported (Task 8): inform instead of asking to leave.
+                text = "Đã nhận diện " + viewBoxes.size() + " khuôn mặt";
+            }
+            tvFaceHint.setText(text);
+            tvFaceHint.setVisibility(hint == FaceOverlayView.Hint.GOOD
+                    ? View.INVISIBLE : View.VISIBLE);
+        }
+        long age = SystemClock.uptimeMillis() - frame.resultUptimeMs;
+        tvFaceHint.postDelayed(clearStaleFacesRunnable, Math.max(0, FACE_RESULT_STALE_MS - age));
+    }
+
+    private long lastMappingLogMs;
+
+    /** Rate-limited (2 s) mapping evidence for device verification of Task 2/3. */
+    private void logMappingDiagnostics(FaceFrame frame, @Nullable float[] s2v,
+                                       @Nullable Mat3 bufferToView, List<FaceGeometry> placed) {
+        long now = SystemClock.uptimeMillis();
+        if (frame.faces.isEmpty() || now - lastMappingLogMs < 2000) {
+            return;
+        }
+        lastMappingLogMs = now;
+        StringBuilder sb = new StringBuilder("map: buffer=").append(frame.imageWidth).append('x')
+                .append(frame.imageHeight).append(" crop=[").append(frame.cropLeft).append(',').append(frame.cropTop)
+                .append(',').append(frame.cropRight).append(',').append(frame.cropBottom).append("] view=").append(previewView.getWidth()).append('x')
+                .append(previewView.getHeight()).append(" s2b=").append(java.util.Arrays.toString(frame.sensorToBuffer))
+                .append(" s2v=").append(java.util.Arrays.toString(s2v))
+                .append(" b2v=").append(bufferToView == null ? "null" : java.util.Arrays.toString(bufferToView.toValues()));
+        FaceGeometry gb = FaceGeometry.from(frame.faces.get(0).mesh);
+        if (gb != null) {
+            sb.append(" eyesBuf=(").append(Math.round(gb.leftEyeX)).append(',').append(Math.round(gb.leftEyeY))
+                    .append(")(").append(Math.round(gb.rightEyeX)).append(',').append(Math.round(gb.rightEyeY)).append(')');
+        }
+        if (!placed.isEmpty()) {
+            FaceGeometry g = placed.get(0);
+            sb.append(" eyesView=(").append(Math.round(g.leftEyeX)).append(',').append(Math.round(g.leftEyeY))
+                    .append(")(").append(Math.round(g.rightEyeX)).append(',').append(Math.round(g.rightEyeY)).append(')');
+        }
+        Log.d(TAG, sb.toString());
+    }
+
+    private static RectF mapBox(Mat3 m, float[] b) {
+        float x0 = m.mapX(b[0], b[1]);
+        float y0 = m.mapY(b[0], b[1]);
+        float x1 = m.mapX(b[2], b[3]);
+        float y1 = m.mapY(b[2], b[3]);
+        return new RectF(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1));
+    }
+
+    /** No result for a while (analysis paused, camera rebinding): drop old faces from the UI. */
+    private void clearStaleFaces() {
+        latestFaceFrame = null;
+        clearFaceUi();
+    }
+
+    private void clearFaceUi() {
+        tvFaceHint.removeCallbacks(clearStaleFacesRunnable);
+        faceEffectOverlay.clear();
+        FaceWarpSurfaceProcessor gpu = gpuProcessor;
+        if (gpu != null) {
+            gpu.setFaceFrame(null);
+        }
+        if (!capturing) {
+            faceOverlay.clear();
+            tvFaceHint.setText(hintText(FaceOverlayView.Hint.NO_FACE));
+            tvFaceHint.setVisibility(View.VISIBLE);
+        }
     }
 
     private String hintText(FaceOverlayView.Hint hint) {
@@ -546,10 +958,11 @@ public class CameraActivity extends AppCompatActivity {
     // ================= Luồng chụp ảnh =================
 
     private void startCaptureSequence() {
-        if (capturing || imageCapture == null || selectedLayout == null) {
+        if (capturing || composingCollage || imageCapture == null || selectedLayout == null) {
             return;
         }
         capturing = true;
+        captureSessionId++;
         activeShotIndex = 0;
         setCaptureUiEnabled(false);
         recycleCapturedShots();
@@ -562,7 +975,7 @@ public class CameraActivity extends AppCompatActivity {
             return;
         }
         tvCountdown.setVisibility(View.VISIBLE);
-        tvCountdown.setText(String.valueOf(countdownSeconds));
+        showCountdownValue(String.valueOf(countdownSeconds));
 
         if (countdownTimer != null) {
             countdownTimer.cancel();
@@ -571,12 +984,16 @@ public class CameraActivity extends AppCompatActivity {
                 new CountdownTimer.Callback() {
                     @Override
                     public void onTick(int secondsRemaining) {
-                        tvCountdown.setText(String.valueOf(Math.max(1, secondsRemaining)));
+                        String value = String.valueOf(Math.max(1, secondsRemaining));
+                        if (!value.contentEquals(tvCountdown.getText())) {
+                            showCountdownValue(value);
+                        }
                     }
 
                     @Override
                     public void onFinishCountdown() {
-                        tvCountdown.setText("Chụp!");
+                        showCountdownValue("Chụp!");
+                        playCaptureFlash();
                         if (SharedPrefManager.getInstance(CameraActivity.this).isHapticFeedbackEnabled()) {
                             previewView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                         }
@@ -586,91 +1003,204 @@ public class CameraActivity extends AppCompatActivity {
         countdownTimer.start();
     }
 
+    /** Haptic tick, only when the user has haptic feedback enabled in Settings. */
+    private void haptic(@NonNull View v, int type) {
+        if (SharedPrefManager.getInstance(this).isHapticFeedbackEnabled()) {
+            v.performHapticFeedback(type);
+        }
+    }
+
+    /** Countdown number pops in (scale + fade) on every change. */
+    private void showCountdownValue(@NonNull String value) {
+        tvCountdown.animate().cancel();
+        tvCountdown.setText(value);
+        tvCountdown.setTextSize(value.length() > 2 ? 64 : 112);
+        tvCountdown.setScaleX(1.45f);
+        tvCountdown.setScaleY(1.45f);
+        tvCountdown.setAlpha(0f);
+        tvCountdown.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    /** Short white flash over the stage when the shutter fires. */
+    private void playCaptureFlash() {
+        flashView.animate().cancel();
+        flashView.setAlpha(0.85f);
+        flashView.animate().alpha(0f).setDuration(320).start();
+    }
+
     private void captureOneShot() {
+        if (!capturing || imageCapture == null) {
+            return;
+        }
         final int shotIndex = activeShotIndex;
+        final int session = captureSessionId;
         final boolean isFront = currentLensFacing == CameraSelector.LENS_FACING_FRONT;
         final boolean isMirror = SharedPrefManager.getInstance(CameraActivity.this).isMirrorSelfieEnabled();
         final int cellSize = LayoutGeometry.forLayout(selectedLayout).getCellSize();
+        // The effect visible when the shutter fires is the one applied to this photo.
+        final FaceEffect shotEffect = currentEffect;
 
-        imageCapture.takePicture(cameraExecutor, new ImageCapture.OnImageCapturedCallback() {
-            @Override
-            public void onCaptureSuccess(@NonNull ImageProxy image) {
-                Bitmap shot = null;
-                try {
-                    if (!capturing) {
-                        return;
+        try {
+            imageCapture.takePicture(photoExecutor, new ImageCapture.OnImageCapturedCallback() {
+                @Override
+                public void onCaptureSuccess(@NonNull ImageProxy image) {
+                    byte[] bytes = null;
+                    Rect cropRect = null;
+                    int rotationDegrees = 0;
+                    try {
+                        cropRect = new Rect(image.getCropRect());
+                        rotationDegrees = image.getImageInfo().getRotationDegrees();
+                        ByteBuffer buffer = image.getPlanes()[0].getBuffer();
+                        bytes = new byte[buffer.remaining()];
+                        buffer.get(bytes);
+                    } catch (RuntimeException e) {
+                        Log.e(TAG, "Reading captured image failed", e);
+                        bytes = null;
+                    } finally {
+                        image.close();
                     }
-                    Rect cropRect = image.getCropRect();
-                    int rotationDegrees = image.getImageInfo().getRotationDegrees();
-                    ByteBuffer buffer = image.getPlanes()[0].getBuffer();
-                    byte[] bytes = new byte[buffer.remaining()];
-                    buffer.get(bytes);
-
-                    shot = CameraUtils.processCapturedJpeg(
-                            bytes, cropRect, rotationDegrees,
-                            cellSize, cellSize, isFront, isMirror);
-                } finally {
-                    image.close();
+                    Bitmap shot = null;
+                    if (bytes != null && !destroyed && session == captureSessionId) {
+                        try {
+                            shot = CameraUtils.processCapturedJpeg(
+                                    bytes, cropRect, rotationDegrees,
+                                    cellSize, cellSize, isFront, isMirror);
+                        } catch (Exception | OutOfMemoryError e) {
+                            Log.e(TAG, "Decoding captured photo failed", e);
+                        }
+                    }
+                    Bitmap finalShot = applyPhotoEffect(shot, shotEffect);
+                    postShotResult(session, shotIndex, finalShot);
                 }
 
-                final Bitmap finalShot = shot;
-                runOnUiThread(() -> {
-                    if (!capturing || isFinishing() || isDestroyed()) {
-                        if (finalShot != null && !finalShot.isRecycled()) {
-                            finalShot.recycle();
+                @Override
+                public void onError(@NonNull ImageCaptureException exception) {
+                    Log.e(TAG, "takePicture failed", exception);
+                    runOnUiThread(() -> {
+                        if (!capturing || destroyed || isFinishing() || session != captureSessionId) {
+                            return;
                         }
-                        return;
-                    }
-                    if (finalShot == null) {
-                        onCaptureFailed("Không thể xử lý ảnh vừa chụp.");
-                        return;
-                    }
+                        onCaptureFailed("Chụp ảnh thất bại: " + exception.getMessage());
+                    });
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Photo executor already shut down", e);
+        }
+    }
 
-                    capturedShots.add(finalShot);
-                    if (shotIndex < cellHolders.size()) {
-                        CellViewHolder holder = cellHolders.get(shotIndex);
-                        holder.ivCaptured.setImageBitmap(finalShot);
-                        holder.ivCaptured.setVisibility(View.VISIBLE);
-                    }
+    /**
+     * Photo executor. Returns the processed photo (and recycles the original) when the effect was
+     * applied, otherwise the untouched original. Never returns null for a non-null input.
+     */
+    private Bitmap applyPhotoEffect(Bitmap shot, FaceEffect effect) {
+        if (shot == null || effect == FaceEffect.NONE) {
+            return shot;
+        }
+        PhotoFaceEffectProcessor.Result result = photoEffectProcessor.process(shot, effect, 1f);
+        Log.i(TAG, "Photo effect " + effect + ": " + result.status + ", faces=" + result.faces
+                + ", " + result.durationMs + " ms" + (result.error != null ? ", error=" + result.error : ""));
+        if (result.status == PhotoFaceEffectProcessor.Status.APPLIED && result.bitmap != null) {
+            // The original was only read by the processor; nothing else references it.
+            shot.recycle();
+            return result.bitmap;
+        }
+        return shot;
+    }
 
-                    if (capturedShots.size() < selectedLayout.getFrameCount()) {
-                        activeShotIndex = capturedShots.size();
-                        updateActivePreviewCell();
-                        tvCountdown.postDelayed(nextShotRunnable, NEXT_SHOT_DELAY);
-                    } else {
-                        finishCaptureSequence();
-                    }
-                });
+    private void postShotResult(int session, int shotIndex, Bitmap finalShot) {
+        runOnUiThread(() -> {
+            if (!capturing || destroyed || isFinishing() || session != captureSessionId) {
+                if (finalShot != null && !finalShot.isRecycled()) {
+                    finalShot.recycle();
+                }
+                return;
+            }
+            if (finalShot == null) {
+                onCaptureFailed("Không thể xử lý ảnh vừa chụp.");
+                return;
             }
 
-            @Override
-            public void onError(@NonNull ImageCaptureException exception) {
-                runOnUiThread(() -> {
-                    if (!capturing || isFinishing() || isDestroyed()) {
-                        return;
-                    }
-                    onCaptureFailed("Chụp ảnh thất bại: " + exception.getMessage());
-                });
+            capturedShots.add(finalShot);
+            if (shotIndex < cellHolders.size()) {
+                CellViewHolder holder = cellHolders.get(shotIndex);
+                holder.ivCaptured.setImageBitmap(finalShot);
+                holder.ivCaptured.setVisibility(View.VISIBLE);
+            }
+
+            if (capturedShots.size() < selectedLayout.getFrameCount()) {
+                activeShotIndex = capturedShots.size();
+                updateActivePreviewCell();
+                tvCountdown.postDelayed(nextShotRunnable, NEXT_SHOT_DELAY);
+            } else {
+                finishCaptureSequence();
             }
         });
     }
 
+    /**
+     * Composes the collage and writes the PNG on the photo executor, then opens the Editor.
+     * The shots move into the background task; they stay displayed in the cells until the task
+     * returns to the main thread, where the views are cleared before the bitmaps are recycled.
+     */
     private void finishCaptureSequence() {
-        Bitmap collage = CameraUtils.composeCollage(capturedShots, selectedLayout);
-        String path = CameraUtils.saveBitmapToCachePng(
-                this, collage, "capture_" + System.currentTimeMillis());
-
-        recycleCapturedShots();
-        if (collage != null && !collage.isRecycled()) {
-            collage.recycle();
-        }
-
+        final List<Bitmap> shots = new ArrayList<>(capturedShots);
+        capturedShots.clear();
+        final LayoutConfig layout = selectedLayout;
+        final int session = captureSessionId;
+        final String frameId = selectedFrameId;
+        final String stickerId = selectedStickerId;
         capturing = false;
+        composingCollage = true;
+        tvCountdown.setVisibility(View.GONE);
+
+        try {
+            photoExecutor.execute(() -> {
+                String path = null;
+                Bitmap collage = null;
+                try {
+                    collage = CameraUtils.composeCollage(shots, layout);
+                    path = CameraUtils.saveBitmapToCachePng(
+                            getApplicationContext(), collage, "capture_" + System.currentTimeMillis());
+                } catch (Exception | OutOfMemoryError e) {
+                    Log.e(TAG, "Collage failed", e);
+                } finally {
+                    if (collage != null && !collage.isRecycled()) {
+                        collage.recycle();
+                    }
+                }
+                final String finalPath = path;
+                runOnUiThread(() -> onCollageReady(session, shots, finalPath, layout, frameId, stickerId));
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Photo executor shut down before collage", e);
+            onCollageReady(session, shots, null, layout, frameId, stickerId);
+        }
+    }
+
+    private void onCollageReady(int session, List<Bitmap> shots, String path, LayoutConfig layout,
+                                String frameId, String stickerId) {
+        composingCollage = false;
+        // Views first, then bitmaps: an ImageView must never draw a recycled bitmap.
+        recycleCapturedShots();
+        for (Bitmap shot : shots) {
+            if (shot != null && !shot.isRecycled()) {
+                shot.recycle();
+            }
+        }
+        if (destroyed || isFinishing()) {
+            return;
+        }
         activeShotIndex = 0;
         setCaptureUiEnabled(true);
         updateActivePreviewCell();
-        tvCountdown.setVisibility(View.GONE);
-
+        if (pendingRebind) {
+            bindCameraUseCases();
+        }
+        if (session != captureSessionId) {
+            return; // cancelled (e.g. app went to background) while composing
+        }
         if (path == null) {
             Toast.makeText(this, "Không thể lưu ảnh vừa chụp.", Toast.LENGTH_LONG).show();
             return;
@@ -678,12 +1208,12 @@ public class CameraActivity extends AppCompatActivity {
 
         Intent intent = new Intent(this, EditorActivity.class);
         intent.putExtra(EditorActivity.EXTRA_IMAGE_PATH, path);
-        intent.putExtra(EditorActivity.EXTRA_LAYOUT_CONFIG, selectedLayout);
-        if (selectedFrameId != null) {
-            intent.putExtra(EXTRA_SELECTED_FRAME_ID, selectedFrameId);
+        intent.putExtra(EditorActivity.EXTRA_LAYOUT_CONFIG, layout);
+        if (frameId != null) {
+            intent.putExtra(EXTRA_SELECTED_FRAME_ID, frameId);
         }
-        if (selectedStickerId != null) {
-            intent.putExtra(EXTRA_SELECTED_STICKER_ID, selectedStickerId);
+        if (stickerId != null) {
+            intent.putExtra(EXTRA_SELECTED_STICKER_ID, stickerId);
         }
         startActivity(intent);
     }
@@ -698,12 +1228,20 @@ public class CameraActivity extends AppCompatActivity {
             countdownTimer.cancel();
         }
         tvCountdown.removeCallbacks(nextShotRunnable);
+        captureSessionId++;
         recycleCapturedShots();
         capturing = false;
         activeShotIndex = 0;
+        tvCountdown.setVisibility(View.GONE);
+        if (composingCollage) {
+            // onCollageReady() restores the UI and recycles the shots it owns.
+            return;
+        }
         setCaptureUiEnabled(true);
         updateActivePreviewCell();
-        tvCountdown.setVisibility(View.GONE);
+        if (pendingRebind) {
+            bindCameraUseCases();
+        }
     }
 
     private void recycleCapturedShots() {
@@ -727,18 +1265,26 @@ public class CameraActivity extends AppCompatActivity {
             btnSwitchCamera.setAlpha(enabled ? 1f : 0.5f);
         }
         btnCapture.setAlpha(enabled ? 1f : 0.5f);
-        rvLayouts.setAlpha(enabled ? 1f : 0.5f);
+        rvLayouts.setAlpha(enabled ? 1f : 0.4f);
+        rvLayouts.setEnabled(enabled);
 
         chipGroupCountdown.setAlpha(enabled ? 1f : 0.5f);
         for (int i = 0; i < chipGroupCountdown.getChildCount(); i++) {
             chipGroupCountdown.getChildAt(i).setEnabled(enabled);
         }
+        effectTabs.setAlpha(enabled ? 1f : 0.5f);
+        updateEffectChipsAvailability();
 
-        if (faceAnalyzer != null) {
-            faceAnalyzer.setEnabled(enabled);
+        // Keep tracking faces during the countdown when an effect is on, so the preview keeps
+        // showing exactly the effect that will be applied to the photo.
+        if (faceFrameAnalyzer != null) {
+            faceFrameAnalyzer.setEnabled(enabled || currentEffect != FaceEffect.NONE);
         }
         if (!enabled) {
             faceOverlay.clear();
+            if (currentEffect == FaceEffect.NONE) {
+                faceEffectOverlay.clear();
+            }
         }
         int visibility = enabled ? View.VISIBLE : View.GONE;
         faceOverlay.setVisibility(visibility);
@@ -771,23 +1317,45 @@ public class CameraActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         super.onDestroy();
         if (countdownTimer != null) {
             countdownTimer.cancel();
         }
         tvCountdown.removeCallbacks(nextShotRunnable);
+        tvFaceHint.removeCallbacks(clearStaleFacesRunnable);
+        captureSessionId++;
         recycleCapturedShots();
+        if (faceFrameAnalyzer != null) {
+            faceFrameAnalyzer.dispose();
+        }
         if (imageAnalysis != null) {
             imageAnalysis.clearAnalyzer();
         }
         if (cameraProvider != null) {
             cameraProvider.unbindAll();
         }
-        if (faceAnalyzer != null) {
-            faceAnalyzer.release();
+        if (gpuProcessor != null) {
+            gpuProcessor.release();
         }
-        if (cameraExecutor != null) {
-            cameraExecutor.shutdown();
+        final FaceFrameAnalyzer analyzer = faceFrameAnalyzer;
+        final FaceLandmarkerEngine engine = liveEngine;
+        try {
+            // Same single thread as init and analysis → runs after them, never concurrently.
+            cameraExecutor.execute(() -> {
+                analyzer.releaseResources();
+                engine.close();
+            });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Camera executor already shut down", e);
         }
+        cameraExecutor.shutdown();
+        final PhotoFaceEffectProcessor processor = photoEffectProcessor;
+        try {
+            photoExecutor.execute(processor::release);
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Photo executor already shut down", e);
+        }
+        photoExecutor.shutdown();
     }
 }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Face-effect artwork: pig ears (reference image 3). Two separate ears, no band.
+     Anchor (bottom centre, between the ear bases) = (0.50, 0.95), see AccessoryPlacement.PIG_EARS.
+     Transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="500dp"
+    android:height="260dp"
+    android:viewportWidth="500"
+    android:viewportHeight="260">
+
+    <!-- Left ear: outer leaf, tip up and outwards -->
+    <path
+        android:fillColor="#FFEBA49E"
+        android:strokeColor="#FFC97F7A"
+        android:strokeWidth="3"
+        android:pathData="M196,236 C188,150 128,62 22,30 C6,112 34,196 78,250 C118,250 160,246 196,236 Z" />
+    <!-- Left ear: inner -->
+    <path
+        android:fillColor="#FFF6BDB7"
+        android:pathData="M172,222 C160,156 116,92 44,62 C40,128 62,190 96,230 C122,232 148,228 172,222 Z" />
+    <!-- Left ear: fold shadow along the base -->
+    <path
+        android:fillColor="#55B8706B"
+        android:pathData="M196,236 C160,246 118,250 78,250 C110,236 156,228 196,236 Z" />
+
+    <!-- Right ear: outer -->
+    <path
+        android:fillColor="#FFEBA49E"
+        android:strokeColor="#FFC97F7A"
+        android:strokeWidth="3"
+        android:pathData="M304,236 C312,150 372,62 478,30 C494,112 466,196 422,250 C382,250 340,246 304,236 Z" />
+    <!-- Right ear: inner -->
+    <path
+        android:fillColor="#FFF6BDB7"
+        android:pathData="M328,222 C340,156 384,92 456,62 C460,128 438,190 404,230 C378,232 352,228 328,222 Z" />
+    <!-- Right ear: fold shadow -->
+    <path
+        android:fillColor="#55B8706B"
+        android:pathData="M304,236 C340,246 382,250 422,250 C390,236 344,228 304,236 Z" />
+</vector>

@@ -90,7 +90,7 @@ public class InventoryAdapter extends RecyclerView.Adapter<InventoryAdapter.View
             holder.btnBuy.setText("Dùng ngay");
             holder.btnBuy.setEnabled(true);
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    ContextCompat.getColor(context, R.color.coral_pink)));
+                    ContextCompat.getColor(context, R.color.ds_accent)));
 
             holder.btnBuy.setOnClickListener(v -> {
                 if (listener != null) listener.onUseFrame(frame);
@@ -114,7 +114,7 @@ public class InventoryAdapter extends RecyclerView.Adapter<InventoryAdapter.View
             holder.btnBuy.setText("Dùng ngay");
             holder.btnBuy.setEnabled(true);
             holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    ContextCompat.getColor(context, R.color.coral_pink)));
+                    ContextCompat.getColor(context, R.color.ds_accent)));
 
             holder.btnBuy.setOnClickListener(v -> {
                 if (listener != null) listener.onUseSticker(sticker);

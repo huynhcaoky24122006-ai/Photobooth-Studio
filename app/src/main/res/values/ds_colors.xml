@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photobooth Studio design system: colour tokens. Brand = deep teal ink + coral accent on warm
+     cream paper; the camera uses a near-black "darkroom" palette with the same accent. -->
+<resources>
+    <!-- Launcher icon background: the original brand cream (colors.xml "cream" before the redesign). -->
+    <color name="launcher_cream">#F3EAD5</color>
+
+    <!-- Paper (light screens) -->
+    <color name="ds_paper">#FAF5EC</color>
+    <color name="ds_paper_deep">#F1E8D6</color>
+    <color name="ds_surface">#FFFFFF</color>
+    <color name="ds_surface_tint">#FFF8EF</color>
+    <color name="ds_outline">#1F2B525E</color>
+    <color name="ds_outline_strong">#402B525E</color>
+
+    <!-- Ink -->
+    <color name="ds_ink">#1D3B44</color>
+    <color name="ds_ink_secondary">#5E7479</color>
+    <color name="ds_ink_tertiary">#8FA0A3</color>
+    <color name="ds_on_accent">#FFFFFF</color>
+
+    <!-- Brand -->
+    <color name="ds_primary">#2B525E</color>
+    <color name="ds_primary_soft">#E3ECEC</color>
+    <color name="ds_accent">#E8705F</color>
+    <color name="ds_accent_pressed">#C9574A</color>
+    <color name="ds_accent_soft">#FCE5DF</color>
+    <color name="ds_sage">#5B8287</color>
+    <color name="ds_gold">#F2B33D</color>
+    <color name="ds_gold_soft">#FFF1D2</color>
+    <color name="ds_success">#3A8F5C</color>
+    <color name="ds_danger">#D2493C</color>
+
+    <!-- Darkroom (camera) -->
+    <color name="ds_dark_bg">#0C0F11</color>
+    <color name="ds_dark_sheet">#161B1E</color>
+    <color name="ds_dark_raised">#22292D</color>
+    <color name="ds_dark_glass">#99161B1E</color>
+    <color name="ds_dark_glass_strong">#CC161B1E</color>
+    <color name="ds_dark_outline">#24FFFFFF</color>
+    <color name="ds_dark_text">#FFFFFF</color>
+    <color name="ds_dark_text_secondary">#A6FFFFFF</color>
+    <color name="ds_dark_text_tertiary">#66FFFFFF</color>
+</resources>

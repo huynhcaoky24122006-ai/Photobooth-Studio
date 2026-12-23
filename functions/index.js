@@ -2,31 +2,40 @@ const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 const { onRequest } = require("firebase-functions/v2/https");
-
+const { defineSecret } = require("firebase-functions/params");
 // ======================================================
 // 1. KHỞI TẠO FIREBASE ADMIN
 // ======================================================
-
 admin.initializeApp();
 
 const db = admin.firestore();
-
 const REGION = "us-central1";
 
 // ======================================================
 // 2. CẤU HÌNH GMAIL
 // ======================================================
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: "photobooth.studio.app@gmail.com",
+// Credentials live in Firebase Secret Manager, never in source:
+//   firebase functions:secrets:set GMAIL_USER
+//   firebase functions:secrets:set GMAIL_APP_PASSWORDs
+// Only functions that list them in `secrets` can read them, at runtime.
+const GMAIL_USER = defineSecret("GMAIL_USER");
+const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 
-    // Giữ nguyên App Password hiện tại của m.
-    // Dán giá trị đang sử dụng ở máy vào đây.
-    pass: "xhjxmqpdudmbuffo",
-  },
-});
+let transporter = null;
+
+function getTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: GMAIL_USER.value(),
+        pass: GMAIL_APP_PASSWORD.value(),
+      },
+    });
+  }
+  return transporter;
+}
 
 // Cấu hình chung cho HTTP Functions Gen 2
 const HTTP_OPTIONS = {
@@ -41,7 +50,7 @@ const HTTP_OPTIONS = {
 // ======================================================
 
 exports.sendOtpEmail = onRequest(
-  HTTP_OPTIONS,
+  { ...HTTP_OPTIONS, secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] },
   async (req, res) => {
     // Chỉ chấp nhận POST
     if (req.method !== "POST") {
@@ -86,7 +95,7 @@ exports.sendOtpEmail = onRequest(
 
       // Nội dung email
       const mailOptions = {
-        from: '"Photobooth Studio" <photobooth.studio.app@gmail.com>',
+        from: `"Photobooth Studio" <${GMAIL_USER.value()}>`,
         to: email,
         subject: "Mã xác thực khôi phục mật khẩu Photobooth Studio",
         text:
@@ -94,7 +103,7 @@ exports.sendOtpEmail = onRequest(
           "Mã có hiệu lực trong 5 phút.",
       };
 
-      await transporter.sendMail(mailOptions);
+      await getTransporter().sendMail(mailOptions);
 
       return res.status(200).json({
         success: true,

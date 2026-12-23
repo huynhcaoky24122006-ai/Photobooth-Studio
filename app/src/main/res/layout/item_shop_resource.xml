@@ -1,30 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Shop resource card: artwork on a paper tile, VIP / ownership badges, name, type, price, CTA. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DS.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
-    app:cardBackgroundColor="@color/white"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="1dp"
-    app:strokeColor="@color/card_stroke_subtle"
-    app:strokeWidth="1dp">
+    android:layout_margin="6dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:padding="8dp">
 
-        <FrameLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
-            android:layout_height="120dp">
+            android:layout_height="132dp"
+            app:cardBackgroundColor="@color/ds_paper_deep"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
             <ImageView
                 android:id="@+id/ivResource"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@color/gray_light"
+                android:importantForAccessibility="no"
+                android:padding="8dp"
                 android:scaleType="fitCenter" />
 
             <TextView
@@ -33,15 +35,16 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|start"
                 android:layout_margin="8dp"
-                android:background="@drawable/bg_badge_role"
+                android:background="@drawable/ds_badge_dark"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.08"
                 android:paddingStart="8dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="3dp"
+                android:paddingBottom="2dp"
                 android:text="VIP"
-                android:textColor="@color/vip_gold"
-                android:textSize="11sp"
-                android:textStyle="bold"
+                android:textColor="@color/ds_gold"
+                android:textSize="10sp"
                 android:visibility="gone" />
 
             <TextView
@@ -50,56 +53,62 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="8dp"
-                android:background="@drawable/bg_btn_checkin"
+                android:background="@drawable/ds_badge_light"
+                android:fontFamily="sans-serif-medium"
                 android:paddingStart="8dp"
-                android:paddingTop="3dp"
+                android:paddingTop="2dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="3dp"
+                android:paddingBottom="2dp"
                 android:text="Đã sở hữu"
-                android:textColor="@color/deep_teal"
+                android:textColor="@color/ds_primary"
                 android:textSize="10sp"
-                android:textStyle="bold"
                 android:visibility="gone" />
-        </FrameLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/tvName"
+            style="@style/DS.Text.Title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
             android:layout_marginTop="10dp"
+            android:layout_marginEnd="4dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/deep_teal"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/tvType"
+            style="@style/DS.Text.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="@color/muted_sage"
-            android:textSize="12sp" />
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:ellipsize="end"
+            android:maxLines="1" />
 
         <TextView
             android:id="@+id/tvPrice"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="@color/coral_pink"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="6dp"
+            android:drawablePadding="5dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical"
+            android:textColor="@color/ds_ink"
+            android:textSize="14sp"
+            app:drawableStartCompat="@drawable/ds_coin_dot" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBuy"
+            style="@style/DS.Button.Primary"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="40dp"
             android:layout_marginTop="10dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
+            android:minHeight="40dp"
             android:text="Mua ngay"
-            android:textAllCaps="false"
-            app:backgroundTint="@color/coral_pink"
-            app:cornerRadius="14dp" />
+            android:textSize="14sp"
+            app:cornerRadius="20dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

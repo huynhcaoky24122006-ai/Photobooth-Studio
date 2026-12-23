@@ -1,11 +1,11 @@
 package com.example.photoboothstudio.features.editor;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -20,12 +20,12 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -69,6 +69,8 @@ public class EditorActivity extends AppCompatActivity {
     public static final String EXTRA_IMAGE_PATH = "extra_image_path";
     public static final String EXTRA_LAYOUT_CONFIG = "extra_layout_config";
     private static final int MAX_PREVIEW_SIZE = 1600;
+    private static final String STATE_FILTER = "state_filter";
+    private static final String STATE_FILTER_INTENSITIES = "state_filter_intensities";
 
     public enum ResourceFilter {
         ALL, OWNED, NOT_PURCHASED, VIP
@@ -82,7 +84,10 @@ public class EditorActivity extends AppCompatActivity {
 
     private RecyclerView rvFrames;
     private HorizontalScrollView scrollStickers;
-    private HorizontalScrollView scrollFilters;
+    private View filterPanel;
+    private SeekBar seekIntensity;
+    private TextView tvIntensityValue;
+    private View intensityRow;
     private HorizontalScrollView scrollResourceFilters;
     private LinearLayout stickerList;
     private LinearLayout filterList;
@@ -98,7 +103,7 @@ public class EditorActivity extends AppCompatActivity {
     private int originalWidth;
     private int originalHeight;
     private Bitmap sourceBitmap; // Preview bitmap cho Editor UI
-    private FilterProcessor.FilterType currentFilter = FilterProcessor.FilterType.NONE;
+    private final FilterIntensityState filterState = new FilterIntensityState();
     private ResourceFilter currentResourceFilter = ResourceFilter.ALL;
     private LayoutConfig layoutConfig;
 
@@ -119,7 +124,7 @@ public class EditorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_editor);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -135,6 +140,8 @@ public class EditorActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             pendingFrameId = savedInstanceState.getString(CameraActivity.EXTRA_SELECTED_FRAME_ID);
             pendingStickerId = savedInstanceState.getString(CameraActivity.EXTRA_SELECTED_STICKER_ID);
+            filterState.restore(savedInstanceState.getString(STATE_FILTER),
+                    savedInstanceState.getIntArray(STATE_FILTER_INTENSITIES));
         }
         if (pendingFrameId == null) {
             pendingFrameId = getIntent().getStringExtra(CameraActivity.EXTRA_SELECTED_FRAME_ID);
@@ -167,6 +174,8 @@ public class EditorActivity extends AppCompatActivity {
         setupFrameList();
         setupStickerList();
         setupFilterList();
+        setupIntensitySlider();
+        applyCurrentFilter();
         selectTab(0);
     }
 
@@ -181,6 +190,8 @@ public class EditorActivity extends AppCompatActivity {
         if (pendingStickerId != null) {
             outState.putString(CameraActivity.EXTRA_SELECTED_STICKER_ID, pendingStickerId);
         }
+        outState.putString(STATE_FILTER, filterState.getCurrent().name());
+        outState.putIntArray(STATE_FILTER_INTENSITIES, filterState.toArray());
     }
 
     private void initViews() {
@@ -192,7 +203,10 @@ public class EditorActivity extends AppCompatActivity {
 
         rvFrames = findViewById(R.id.rvFrames);
         scrollStickers = findViewById(R.id.scrollStickers);
-        scrollFilters = findViewById(R.id.scrollFilters);
+        filterPanel = findViewById(R.id.filterPanel);
+        intensityRow = findViewById(R.id.intensityRow);
+        seekIntensity = findViewById(R.id.seekIntensity);
+        tvIntensityValue = findViewById(R.id.tvIntensityValue);
         scrollResourceFilters = findViewById(R.id.scrollResourceFilters);
         stickerList = findViewById(R.id.stickerList);
         filterList = findViewById(R.id.filterList);
@@ -265,7 +279,7 @@ public class EditorActivity extends AppCompatActivity {
     private void selectTab(int index) {
         rvFrames.setVisibility(index == 0 ? View.VISIBLE : View.GONE);
         scrollStickers.setVisibility(index == 1 ? View.VISIBLE : View.GONE);
-        scrollFilters.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
+        filterPanel.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
         if (index == 2) {
             scrollResourceFilters.setVisibility(View.GONE);
         } else {
@@ -280,7 +294,7 @@ public class EditorActivity extends AppCompatActivity {
     private void updateTabStyle(TextView tab, boolean selected) {
         tab.setBackgroundResource(selected ? R.drawable.bg_editor_tab_selected : R.drawable.bg_editor_tab_unselected);
         tab.setTextColor(ContextCompat.getColor(this,
-                selected ? R.color.coral_pink : R.color.gray_dark));
+                selected ? R.color.ds_on_accent : R.color.ds_ink_secondary));
         tab.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
     }
 
@@ -754,12 +768,13 @@ public class EditorActivity extends AppCompatActivity {
             Chip chip = new Chip(this);
             chip.setText(type.getDisplayName());
             chip.setCheckable(true);
-            chip.setChecked(type == currentFilter);
+            chip.setChecked(type == filterState.getCurrent());
             chip.setTag(type);
             chip.setOnClickListener(v -> {
-                currentFilter = type;
-                FilterProcessor.applyTo(ivPhoto, type);
+                filterState.select(type);
+                applyCurrentFilter();
                 updateFilterChips();
+                syncIntensityControls();
             });
 
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -775,9 +790,52 @@ public class EditorActivity extends AppCompatActivity {
             View child = filterList.getChildAt(i);
             if (child instanceof Chip) {
                 Chip chip = (Chip) child;
-                chip.setChecked(currentFilter.equals(chip.getTag()));
+                chip.setChecked(filterState.getCurrent().equals(chip.getTag()));
             }
         }
+    }
+
+    private void setupIntensitySlider() {
+        seekIntensity.setMax(FilterProcessor.MAX_INTENSITY);
+        seekIntensity.setMin(FilterProcessor.MIN_INTENSITY);
+        // Bước 1 đơn vị cho phím/accessibility (mặc định của SeekBar là max/20 = 5).
+        seekIntensity.setKeyProgressIncrement(1);
+        seekIntensity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                tvIntensityValue.setText(String.valueOf(progress));
+                if (!fromUser || !filterState.getCurrent().supportsIntensity()) {
+                    return;
+                }
+                filterState.setCurrentIntensity(progress);
+                // Chỉ thay ColorFilter của ImageView (không tạo bitmap): preview cập nhật tức thì.
+                applyCurrentFilter();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+        syncIntensityControls();
+    }
+
+    /** Đưa thanh trượt về cường độ của bộ lọc đang chọn; khóa thanh trượt với "Gốc". */
+    private void syncIntensityControls() {
+        boolean enabled = filterState.getCurrent().supportsIntensity();
+        int value = filterState.getCurrentIntensity();
+        seekIntensity.setEnabled(enabled);
+        intensityRow.setAlpha(enabled ? 1f : 0.45f);
+        seekIntensity.setProgress(value);
+        tvIntensityValue.setText(String.valueOf(value));
+    }
+
+    /** Luôn dựng từ ảnh nguồn + (bộ lọc, cường độ) hiện tại, không lọc chồng lên kết quả cũ. */
+    private void applyCurrentFilter() {
+        FilterProcessor.applyTo(ivPhoto, filterState.getCurrent(), filterState.getCurrentIntensity());
     }
 
     // ================= Xuất ảnh =================
@@ -808,9 +866,9 @@ public class EditorActivity extends AppCompatActivity {
 
         // 1. Vẽ ảnh gốc + filter ở đúng độ phân giải gốc
         Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        if (currentFilter != null && currentFilter != FilterProcessor.FilterType.NONE) {
-            photoPaint.setColorFilter(new ColorMatrixColorFilter(FilterProcessor.buildMatrix(currentFilter)));
-        }
+        // Cùng bộ lọc + cường độ với preview (FilterProcessor dùng chung một công thức ma trận)
+        photoPaint.setColorFilter(FilterProcessor.buildColorFilter(
+                filterState.getCurrent(), filterState.getCurrentIntensity()));
         canvas.drawBitmap(originalBitmap, null, new RectF(0, 0, outW, outH), photoPaint);
         if (originalBitmap != sourceBitmap && !originalBitmap.isRecycled()) {
             originalBitmap.recycle();

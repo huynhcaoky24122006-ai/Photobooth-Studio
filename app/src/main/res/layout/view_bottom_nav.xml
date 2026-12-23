@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared bottom navigation. Active tab = setSelected(true) on btnNav*: pill indicator + teal
+     icon/label come from state selectors; Camera is always the coral primary action. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/bottomNavigation"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/ds_nav_bg"
+    android:elevation="12dp"
+    android:minHeight="64dp"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+
+    <LinearLayout
+        android:id="@+id/btnNavProfile"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Hồ sơ"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="30dp"
+            android:background="@drawable/ds_nav_indicator"
+            android:duplicateParentState="true">
+
+            <ImageView
+                android:id="@+id/ivNavProfile"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_profile"
+                app:tint="@color/ds_nav_item" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvNavProfile"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="Hồ sơ"
+            android:textColor="@color/ds_nav_item"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btnNavCamera"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Mở camera chụp ảnh"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="60dp"
+            android:layout_height="34dp"
+            android:background="@drawable/ds_nav_camera"
+            android:duplicateParentState="false">
+
+            <ImageView
+                android:id="@+id/ivNavCamera"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:duplicateParentState="false"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_camera"
+                app:tint="@android:color/white" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvNavCamera"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="Chụp ảnh"
+            android:textColor="@color/ds_accent"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btnNavGallery"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Thư viện"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="30dp"
+            android:background="@drawable/ds_nav_indicator"
+            android:duplicateParentState="true">
+
+            <ImageView
+                android:id="@+id/ivNavGallery"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_gallery"
+                app:tint="@color/ds_nav_item" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvNavGallery"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="Thư viện"
+            android:textColor="@color/ds_nav_item"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/btnNavShop"
+        android:layout_width="0dp"
+        android:layout_height="64dp"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="Cửa hàng"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="30dp"
+            android:background="@drawable/ds_nav_indicator"
+            android:duplicateParentState="true">
+
+            <ImageView
+                android:id="@+id/ivNavShop"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_shop"
+                app:tint="@color/ds_nav_item" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvNavShop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="Cửa hàng"
+            android:textColor="@color/ds_nav_item"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+</LinearLayout>

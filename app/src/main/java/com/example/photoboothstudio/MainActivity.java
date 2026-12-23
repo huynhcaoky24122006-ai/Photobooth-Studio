@@ -1,15 +1,15 @@
 package com.example.photoboothstudio;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import com.example.photoboothstudio.utils.RoleManager;
 
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -38,9 +38,6 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String KEY_CURRENT_TAB = "key_current_tab";
 
-    private static final int COLOR_ACTIVE = Color.parseColor("#6750A4");
-    private static final int COLOR_INACTIVE = Color.parseColor("#757575");
-
     private LinearLayout btnNavProfile, btnNavCamera, btnNavGallery, btnNavShop;
     private ImageView ivNavProfile, ivNavCamera, ivNavGallery, ivNavShop;
     private TextView tvNavProfile, tvNavCamera, tvNavGallery, tvNavShop;
@@ -56,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!RoleManager.requireMember(this)) return;
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_main);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -181,17 +178,20 @@ public class MainActivity extends AppCompatActivity {
 
         FragmentManager fm = getSupportFragmentManager();
         if (targetFragment != null && activeFragment != targetFragment) {
+            androidx.fragment.app.FragmentTransaction tx = fm.beginTransaction()
+                    .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out);
             if (activeFragment != null) {
-                fm.beginTransaction().hide(activeFragment).commit();
+                tx.hide(activeFragment);
             }
             if (!targetFragment.isAdded()) {
                 String tag = "PROFILE";
                 if (targetFragment == galleryFragment) tag = "GALLERY";
                 else if (targetFragment == shopFragment) tag = "SHOP";
-                fm.beginTransaction().add(R.id.fragmentContainer, targetFragment, tag).commit();
+                tx.add(R.id.fragmentContainer, targetFragment, tag);
             } else {
-                fm.beginTransaction().show(targetFragment).commit();
+                tx.show(targetFragment);
             }
+            tx.commit();
             activeFragment = targetFragment;
         }
 
@@ -200,16 +200,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateTabColors(int activeTab) {
-        setTabStyle(ivNavProfile, tvNavProfile, activeTab == TAB_PROFILE);
-        setTabStyle(ivNavCamera, tvNavCamera, false);
-        setTabStyle(ivNavGallery, tvNavGallery, activeTab == TAB_GALLERY);
-        setTabStyle(ivNavShop, tvNavShop, activeTab == TAB_SHOP);
+        // Colours, indicator pill and weight come from state selectors in view_bottom_nav.xml.
+        setTabStyle(btnNavProfile, tvNavProfile, activeTab == TAB_PROFILE);
+        setTabStyle(btnNavGallery, tvNavGallery, activeTab == TAB_GALLERY);
+        setTabStyle(btnNavShop, tvNavShop, activeTab == TAB_SHOP);
     }
 
-    private void setTabStyle(@NonNull ImageView iv, @NonNull TextView tv, boolean isActive) {
-        int color = isActive ? COLOR_ACTIVE : COLOR_INACTIVE;
-        iv.setColorFilter(color);
-        tv.setTextColor(color);
-        tv.setTypeface(null, isActive ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+    private void setTabStyle(@NonNull View tab, @NonNull TextView tv, boolean isActive) {
+        tab.setSelected(isActive);
+        tv.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                isActive ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
     }
 }

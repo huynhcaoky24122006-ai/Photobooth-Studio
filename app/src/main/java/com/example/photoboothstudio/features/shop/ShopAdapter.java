@@ -135,9 +135,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             holder.tvOwnedBadge.setText(status.getLabel());
             holder.btnBuy.setEnabled(!owned);
             holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
-            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
-                            : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
+            styleBuyButton(holder, owned);
 
             holder.itemView.setOnClickListener(v -> {
                 if (detailsListener != null) {
@@ -163,9 +161,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             holder.tvOwnedBadge.setText(status.getLabel());
             holder.btnBuy.setEnabled(!owned);
             holder.btnBuy.setText(owned ? ResourceStatusHelper.Status.OWNED.getLabel() : "Mua ngay");
-            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    owned ? ContextCompat.getColor(holder.itemView.getContext(), R.color.muted_sage)
-                            : ContextCompat.getColor(holder.itemView.getContext(), R.color.coral_pink)));
+            styleBuyButton(holder, owned);
 
             holder.itemView.setOnClickListener(v -> {
                 if (detailsListener != null) {
@@ -199,5 +195,13 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             tvOwnedBadge = itemView.findViewById(R.id.tvOwnedBadge);
             btnBuy = itemView.findViewById(R.id.btnBuy);
         }
+    }
+
+    /** Primary coral CTA when purchasable; quiet tonal state when already owned. */
+    private static void styleBuyButton(@NonNull ViewHolder holder, boolean owned) {
+        android.content.Context c = holder.itemView.getContext();
+        holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(c, owned ? R.color.ds_primary_soft : R.color.ds_accent)));
+        holder.btnBuy.setTextColor(ContextCompat.getColor(c, owned ? R.color.ds_primary : R.color.ds_on_accent));
     }
 }

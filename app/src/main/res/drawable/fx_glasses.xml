@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Face-effect artwork: round glasses. Anchor (bridge, lens centre line) = (0.50, 0.42) of the
+     viewport, see AccessoryPlacement.GLASSES. Transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="140dp"
+    android:viewportWidth="400"
+    android:viewportHeight="140">
+
+    <!-- Temples (arms) -->
+    <path
+        android:fillColor="#FF1E1E24"
+        android:pathData="M4,40 L46,46 L46,56 L4,52 Z" />
+    <path
+        android:fillColor="#FF1E1E24"
+        android:pathData="M396,40 L354,46 L354,56 L396,52 Z" />
+
+    <!-- Tinted lenses -->
+    <path
+        android:fillColor="#66324A5F"
+        android:pathData="M110,59 m-62,0 a62,54 0 1,0 124,0 a62,54 0 1,0 -124,0" />
+    <path
+        android:fillColor="#66324A5F"
+        android:pathData="M290,59 m-62,0 a62,54 0 1,0 124,0 a62,54 0 1,0 -124,0" />
+
+    <!-- Lens highlights -->
+    <path
+        android:fillColor="#59FFFFFF"
+        android:pathData="M72,40 Q86,20 116,18 Q92,30 84,54 Z" />
+    <path
+        android:fillColor="#59FFFFFF"
+        android:pathData="M252,40 Q266,20 296,18 Q272,30 264,54 Z" />
+
+    <!-- Frames -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1E1E24"
+        android:strokeWidth="11"
+        android:pathData="M110,59 m-62,0 a62,54 0 1,0 124,0 a62,54 0 1,0 -124,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1E1E24"
+        android:strokeWidth="11"
+        android:pathData="M290,59 m-62,0 a62,54 0 1,0 124,0 a62,54 0 1,0 -124,0" />
+
+    <!-- Bridge -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1E1E24"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:pathData="M170,50 Q200,30 230,50" />
+</vector>

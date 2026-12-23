@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Face-effect artwork: cat-ear headband. Anchor (bottom centre of the band) = (0.50, 0.96),
+     see AccessoryPlacement.CAT_EARS. Transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="220dp"
+    android:viewportWidth="400"
+    android:viewportHeight="220">
+
+    <!-- Headband arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF3A2E2E"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:pathData="M36,204 Q200,150 364,204" />
+
+    <!-- Left ear: outer -->
+    <path
+        android:fillColor="#FF3A2E2E"
+        android:pathData="M48,196 Q56,90 86,14 Q140,70 182,170 Q120,168 48,196 Z" />
+    <!-- Left ear: inner -->
+    <path
+        android:fillColor="#FFF4A3B8"
+        android:pathData="M74,176 Q80,104 94,52 Q128,96 154,160 Q112,160 74,176 Z" />
+
+    <!-- Right ear: outer -->
+    <path
+        android:fillColor="#FF3A2E2E"
+        android:pathData="M352,196 Q344,90 314,14 Q260,70 218,170 Q280,168 352,196 Z" />
+    <!-- Right ear: inner -->
+    <path
+        android:fillColor="#FFF4A3B8"
+        android:pathData="M326,176 Q320,104 306,52 Q272,96 246,160 Q288,160 326,176 Z" />
+
+    <!-- Soft fur highlight on the outer edge -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#40FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M60,170 Q64,100 86,34" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#40FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M340,170 Q336,100 314,34" />
+</vector>

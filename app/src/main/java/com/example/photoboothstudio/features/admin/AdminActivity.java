@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.admin;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -14,7 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.ColorInt;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
@@ -51,7 +51,7 @@ public abstract class AdminActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         WindowInsetsControllerCompat systemBars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         systemBars.setAppearanceLightStatusBars(true);
         systemBars.setAppearanceLightNavigationBars(true);

@@ -13,6 +13,8 @@ roomRuntime = "2.8.5"
 roomCompiler = "2.8.5"
 camerax = "1.4.2"
 mlkitFaceDetection = "16.1.7"
+mediapipeTasksVision = "1.5.0"
+robolectric = "4.17"
 glide = "4.16.0"
 zxing = "3.5.3"
 
@@ -33,6 +35,8 @@ camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.r
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-face-detection = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFaceDetection" }
+mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipeTasksVision" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 

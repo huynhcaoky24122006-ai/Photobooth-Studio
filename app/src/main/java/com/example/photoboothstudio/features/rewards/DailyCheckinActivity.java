@@ -1,5 +1,6 @@
 package com.example.photoboothstudio.features.rewards;
 
+import com.example.photoboothstudio.utils.SystemBars;
 import com.example.photoboothstudio.utils.RoleManager;
 
 import android.graphics.Typeface;
@@ -12,7 +13,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
-import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -67,8 +67,15 @@ public class DailyCheckinActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!RoleManager.requireMember(this)) return;
-        EdgeToEdge.enable(this);
+        SystemBars.enableLight(this);
         setContentView(R.layout.activity_daily_checkin);
+        // Edge-to-edge: keep the header and the claim button clear of the status / navigation bars.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            androidx.core.graphics.Insets bars =
+                    insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
 
         progressLoading = findViewById(R.id.progressLoading);
         tvStatus = findViewById(R.id.tvStatus);

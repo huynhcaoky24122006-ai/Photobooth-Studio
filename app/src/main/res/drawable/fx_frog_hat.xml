@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Face-effect artwork: frog hat. Anchor (bottom centre of the brim) = (0.50, 0.97),
+     see AccessoryPlacement.FROG_HAT. Transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="260dp"
+    android:viewportWidth="400"
+    android:viewportHeight="260">
+
+    <!-- Hat dome -->
+    <path
+        android:fillColor="#FF4CAF50"
+        android:pathData="M22,246 C22,130 100,86 200,86 C300,86 378,130 378,246 Z" />
+    <!-- Dome shading -->
+    <path
+        android:fillColor="#FF43A047"
+        android:pathData="M300,104 C352,130 378,180 378,246 L320,246 C330,190 322,140 300,104 Z" />
+
+    <!-- Eye bumps -->
+    <path
+        android:fillColor="#FF4CAF50"
+        android:pathData="M118,92 m-62,0 a62,62 0 1,0 124,0 a62,62 0 1,0 -124,0" />
+    <path
+        android:fillColor="#FF4CAF50"
+        android:pathData="M282,92 m-62,0 a62,62 0 1,0 124,0 a62,62 0 1,0 -124,0" />
+
+    <!-- Eye whites -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M118,86 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M282,86 m-40,0 a40,40 0 1,0 80,0 a40,40 0 1,0 -80,0" />
+
+    <!-- Pupils -->
+    <path
+        android:fillColor="#FF1B1B1B"
+        android:pathData="M124,90 m-19,0 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0" />
+    <path
+        android:fillColor="#FF1B1B1B"
+        android:pathData="M276,90 m-19,0 a19,19 0 1,0 38,0 a19,19 0 1,0 -38,0" />
+    <!-- Pupil sparkle -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M130,82 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M282,82 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
+
+    <!-- Cheeks -->
+    <path
+        android:fillColor="#99FF8A80"
+        android:pathData="M96,186 m-22,0 a22,13 0 1,0 44,0 a22,13 0 1,0 -44,0" />
+    <path
+        android:fillColor="#99FF8A80"
+        android:pathData="M304,186 m-22,0 a22,13 0 1,0 44,0 a22,13 0 1,0 -44,0" />
+
+    <!-- Smile -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF1B5E20"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M150,176 Q200,212 250,176" />
+
+    <!-- Brim -->
+    <path
+        android:fillColor="#FF2E7D32"
+        android:pathData="M14,228 Q200,206 386,228 L386,252 Q200,234 14,252 Z" />
+</vector>

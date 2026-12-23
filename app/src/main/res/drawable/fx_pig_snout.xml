@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Face-effect artwork: pig snout (reference image 3). Anchor (nose tip) = (0.50, 0.42),
+     see AccessoryPlacement.PIG_SNOUT. Transparent background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="150dp"
+    android:viewportWidth="200"
+    android:viewportHeight="150">
+
+    <!-- Lower shadow of the snout disc -->
+    <path
+        android:fillColor="#FFD9837F"
+        android:pathData="M8,79 A92,64 0 1,0 192,79 A92,64 0 1,0 8,79 Z" />
+    <!-- Snout disc -->
+    <path
+        android:fillColor="#FFF2A7A3"
+        android:strokeColor="#FFCC7C78"
+        android:strokeWidth="3"
+        android:pathData="M10,73 A90,62 0 1,0 190,73 A90,62 0 1,0 10,73 Z" />
+    <!-- Upper highlight -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M44,40 C70,18 130,18 156,40 C130,32 70,32 44,40 Z" />
+    <!-- Left nostril -->
+    <path
+        android:fillColor="#FF6E2F35"
+        android:pathData="M58,80 A13,19 0 1,0 84,80 A13,19 0 1,0 58,80 Z" />
+    <!-- Right nostril -->
+    <path
+        android:fillColor="#FF6E2F35"
+        android:pathData="M116,80 A13,19 0 1,0 142,80 A13,19 0 1,0 116,80 Z" />
+    <!-- Nostril inner highlights -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M64,70 A5,6 0 1,0 74,70 A5,6 0 1,0 64,70 Z" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M122,70 A5,6 0 1,0 132,70 A5,6 0 1,0 122,70 Z" />
+</vector>
