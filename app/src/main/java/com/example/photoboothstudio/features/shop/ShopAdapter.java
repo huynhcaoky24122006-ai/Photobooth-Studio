@@ -123,25 +123,31 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
 
     private boolean matchesTier(String resourceId, boolean isVip, int price, List<String> ownedIds) {
         ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(resourceId, isVip, price, ownedIds);
-        boolean isUserVip = currentUser != null && currentUser.isVIP();
 
         // Kiểm tra xem vật phẩm đã được sở hữu / mở khóa hoàn toàn cho user này chưa
         boolean isOwnedOrUnlocked = ResourceStatusHelper.canUse(resourceId, isVip, price, ownedIds, currentUser);
 
+        // QUY TẮC CHUNG CHO CỬA HÀNG:
+        // Nếu vật phẩm ĐÃ SỞ HỮU / ĐÃ MỞ KHÓA (dù là Free, Trả phí đã mua, hay VIP của thành viên VIP):
+        // -> Sẽ TỰ ĐỘNG XÓA/ẨN KHỎI CỬA HÀNG ở các tab mua sắm!
+        // -> Chỉ hiển thị duy nhất khi người dùng chủ động chọn tab "Đã sở hữu" (OWNED).
+        if (isOwnedOrUnlocked) {
+            return currentTierFilter == TierFilter.OWNED;
+        }
+
+        // Đối với các vật phẩm CHƯA SỞ HỮU / CHƯA MỞ KHÓA:
         switch (currentTierFilter) {
             case FREE:
                 return status == ResourceStatusHelper.Status.FREE;
             case PAID:
                 return status == ResourceStatusHelper.Status.NOT_PURCHASED;
             case VIP:
-                return status == ResourceStatusHelper.Status.VIP && !isUserVip;
+                return status == ResourceStatusHelper.Status.VIP;
             case OWNED:
-                return isOwnedOrUnlocked;
+                return false; // Tab "Đã sở hữu" chỉ hiện những vật phẩm đã sở hữu ở trên
             case ALL:
             default:
-                // Cửa Hàng hiển thị danh sách các vật phẩm CHƯA SỞ HỮU để người dùng mua/mở khóa.
-                // Sau khi mua/sở hữu xong, vật phẩm sẽ tự động xóa/ẩn khỏi Cửa Hàng và chuyển vào Kho Đồ!
-                return !isOwnedOrUnlocked;
+                return true; // Mặc định hiện tất cả vật phẩm CHƯA sở hữu trong Shop để người dùng mua
         }
     }
 
