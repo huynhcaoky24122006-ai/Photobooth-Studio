@@ -30,10 +30,14 @@ import com.example.photoboothstudio.utils.RoleManager;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 public class FeaturedActivity extends AppCompatActivity {
     public static final String EXTRA_PICK_PHOTO = "pick_featured_photo";
@@ -41,6 +45,8 @@ public class FeaturedActivity extends AppCompatActivity {
     private TextView status;
     private ListenerRegistration publicationListener;
     private boolean busy;
+    private FeaturedInteractionSheet interactionSheet;
+    private final Set<String> pendingLikes = new HashSet<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -54,6 +60,7 @@ public class FeaturedActivity extends AppCompatActivity {
             return insets;
         });
         findViewById(R.id.featuredBack).setOnClickListener(view -> finish());
+        interactionSheet = new FeaturedInteractionSheet(this);
         status = findViewById(R.id.featuredStatus);
         TextView title = findViewById(R.id.featuredTitle);
         RecyclerView list = findViewById(R.id.featuredList);
@@ -111,18 +118,25 @@ public class FeaturedActivity extends AppCompatActivity {
         FeaturedPhotoAdapter adapter = (FeaturedPhotoAdapter) list.getAdapter();
         publicationListener = FeaturedService.listenToActivePhotos(false, photos -> {
             if (photos == null) {
+                if (interactionSheet != null) interactionSheet.close();
                 adapter.update(Collections.emptyList());
                 status.setText("Không thể tải ảnh nổi bật.");
                 status.setVisibility(View.VISIBLE);
                 return;
             }
             adapter.update(photos);
+            String publication = interactionSheet.publication();
+            if (publication != null && photos.stream().noneMatch(
+                    post -> publication.equals(post.getString("imageName")))) {
+                if (interactionSheet != null) interactionSheet.close();
+            }
             status.setText(photos.isEmpty() ? "Chưa có ảnh nổi bật." : "");
             status.setVisibility(photos.isEmpty() ? View.VISIBLE : View.GONE);
         });
     }
 
     @Override protected void onStop() {
+        if (interactionSheet != null) interactionSheet.close();
         if (publicationListener != null) {
             publicationListener.remove();
             publicationListener = null;
@@ -138,6 +152,11 @@ public class FeaturedActivity extends AppCompatActivity {
 
     private void showFailure(Exception error) {
         Toast.makeText(this, FeaturedService.message(error), Toast.LENGTH_LONG).show();
+    }
+
+    private long count(DocumentSnapshot post, String field) {
+        Long value = post.getLong(field);
+        return value == null ? 0 : Math.max(0, value);
     }
 
     private void confirmWithdraw() {
@@ -184,6 +203,75 @@ public class FeaturedActivity extends AppCompatActivity {
             boolean own = post.getId().equals(FirebaseAuth.getInstance().getUid());
             holder.withdraw.setVisibility(own ? View.VISIBLE : View.GONE);
             holder.withdraw.setOnClickListener(view -> confirmWithdraw());
+            bindInteractions(holder, post);
+        }
+
+        private void bindInteractions(FeaturedPhotoHolder holder, DocumentSnapshot post) {
+            holder.boundPost = post;
+            String publication = post.getString("imageName");
+            String uid = FirebaseAuth.getInstance().getUid();
+            holder.reactionSummary.setText(reactionSummary(post));
+            holder.reactionSummary.setContentDescription(count(post, "likeCount") + " lượt tương tác, xem danh sách");
+            holder.commentSummary.setText(count(post, "commentCount") + " bình luận");
+            boolean available = publication != null && uid != null;
+            holder.reactionSummary.setEnabled(false);
+            holder.commentSummary.setVisibility(View.GONE);
+            holder.comments.setVisibility(View.GONE);
+            holder.like.setText("♡ Cảm xúc");
+            holder.like.setTextColor(getColor(R.color.deep_teal));
+            holder.like.setEnabled(false);
+            holder.like.setOnClickListener(null);
+            if (!available || pendingLikes.contains(publication)) return;
+            FeaturedService.ownReaction(post, uid).addOnCompleteListener(result -> {
+                if (holder.boundPost != post || isDestroyed() || isFinishing()) return;
+                holder.like.setEnabled(true);
+                if (!result.isSuccessful()) {
+                    holder.like.setOnClickListener(view -> bindInteractions(holder, post));
+                    return;
+                }
+                FeaturedReaction selected = FeaturedReaction.from(result.getResult());
+                if (selected != null) {
+                    holder.like.setText(selected.icon + " " + selected.label);
+                    holder.like.setTextColor(getColor(R.color.coral_pink));
+                }
+                holder.like.setOnClickListener(view -> interactionSheet.openPicker(post, selected, reaction -> {
+                    if (!pendingLikes.add(publication)) return;
+                    holder.like.setEnabled(false);
+                    FeaturedService.setReaction(post, reaction == null ? null : reaction.name())
+                            .addOnCompleteListener(action -> {
+                                pendingLikes.remove(publication);
+                                if (isFinishing() || isDestroyed()) return;
+                                if (!action.isSuccessful()) showFailure(action.getException());
+                                notifyDataSetChanged();
+                            });
+                }));
+            });
+        }
+
+        private String reactionSummary(DocumentSnapshot post) {
+            long total = count(post, "likeCount");
+            Object data = post.get("reactionCounts");
+            if (total == 0) return "0 lượt tương tác";
+            if (!(data instanceof Map)) return "❤️ " + total;
+            Map<?, ?> counts = (Map<?, ?>) data;
+            List<FeaturedReaction> types = new ArrayList<>();
+            for (FeaturedReaction reaction : FeaturedReaction.values()) {
+                if (reactionCount(counts, reaction) > 0) types.add(reaction);
+            }
+            types.sort((a, b) -> Long.compare(reactionCount(counts, b), reactionCount(counts, a)));
+            StringBuilder summary = new StringBuilder();
+            for (int i = 0; i < Math.min(3, types.size()); i++) summary.append(types.get(i).icon).append(' ');
+            return summary.append(total).toString();
+        }
+
+        private long reactionCount(Map<?, ?> counts, FeaturedReaction reaction) {
+            Object count = counts.get(reaction.name());
+            return count instanceof Number ? ((Number) count).longValue() : 0;
+        }
+
+        @Override public void onViewRecycled(@NonNull FeaturedPhotoHolder holder) {
+            holder.boundPost = null;
+            super.onViewRecycled(holder);
         }
 
         @Override public int getItemCount() { return posts.size(); }
@@ -191,14 +279,20 @@ public class FeaturedActivity extends AppCompatActivity {
 
     private static final class FeaturedPhotoHolder extends RecyclerView.ViewHolder {
         final ImageView image;
-        final TextView name;
+        final TextView name, reactionSummary, commentSummary;
         final View withdraw;
+        final MaterialButton like, comments;
+        DocumentSnapshot boundPost;
 
         FeaturedPhotoHolder(View view) {
             super(view);
             image = view.findViewById(R.id.featuredImage);
             name = view.findViewById(R.id.featuredName);
             withdraw = view.findViewById(R.id.featuredWithdraw);
+            like = view.findViewById(R.id.featuredLike);
+            comments = view.findViewById(R.id.featuredComments);
+            reactionSummary = view.findViewById(R.id.featuredReactionSummary);
+            commentSummary = view.findViewById(R.id.featuredCommentSummary);
         }
     }
 }
