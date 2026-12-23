@@ -1,8 +1,6 @@
 package com.example.photoboothstudio.features.rewards;
 
-import com.example.photoboothstudio.utils.SystemBars;
-import com.example.photoboothstudio.utils.RoleManager;
-
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -15,14 +13,21 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.photoboothstudio.R;
 import com.example.photoboothstudio.data.remote.FirebaseAuthHelper;
 import com.example.photoboothstudio.data.remote.FirestoreHelper;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
+import com.example.photoboothstudio.features.camera.CameraActivity;
+import com.example.photoboothstudio.features.member.GalleryActivity;
+import com.example.photoboothstudio.models.DailyMission;
 import com.example.photoboothstudio.models.RewardClaim;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CoinManager;
+import com.example.photoboothstudio.utils.RoleManager;
+import com.example.photoboothstudio.utils.SystemBars;
 import com.google.android.material.button.MaterialButton;
 
 import java.text.ParseException;
@@ -37,16 +42,24 @@ import java.util.Set;
 
 public class DailyCheckinActivity extends AppCompatActivity {
     private ProgressBar progressLoading;
+    private ProgressBar progressMissions;
     private TextView tvStatus;
     private TextView tvTodayReward;
     private TextView tvStreak;
     private TextView tvNewBalance;
+    private TextView tvMissionSummary;
+    private TextView tvMissionError;
     private LinearLayout layoutDays;
     private MaterialButton btnClaim;
+    private RecyclerView rvDailyMissions;
+    private DailyMissionAdapter missionAdapter;
+
     private CoinManager coinManager;
     private String uid;
     private boolean claimedToday;
     private int currentStreak;
+    private boolean firstResume = true;
+    private final List<DailyMission> missionList = new ArrayList<>();
     private final List<DayCell> dayCells = new ArrayList<>();
 
     private static class DayCell {
@@ -69,7 +82,7 @@ public class DailyCheckinActivity extends AppCompatActivity {
         if (!RoleManager.requireMember(this)) return;
         SystemBars.enableLight(this);
         setContentView(R.layout.activity_daily_checkin);
-        // Edge-to-edge: keep the header and the claim button clear of the status / navigation bars.
+
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             androidx.core.graphics.Insets bars =
                     insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
@@ -78,20 +91,65 @@ public class DailyCheckinActivity extends AppCompatActivity {
         });
 
         progressLoading = findViewById(R.id.progressLoading);
+        progressMissions = findViewById(R.id.progressMissions);
         tvStatus = findViewById(R.id.tvStatus);
         tvTodayReward = findViewById(R.id.tvTodayReward);
         tvStreak = findViewById(R.id.tvStreak);
         tvNewBalance = findViewById(R.id.tvNewBalance);
+        tvMissionSummary = findViewById(R.id.tvMissionSummary);
+        tvMissionError = findViewById(R.id.tvMissionError);
         layoutDays = findViewById(R.id.layoutDays);
         btnClaim = findViewById(R.id.btnClaim);
+        rvDailyMissions = findViewById(R.id.rvDailyMissions);
+
         ImageButton btnBack = findViewById(R.id.btnBack);
         btnBack.setOnClickListener(v -> finish());
 
         coinManager = CoinManager.getInstance();
         uid = FirebaseAuthHelper.getInstance().getCurrentUid();
+
         setupSevenDays();
+        setupMissionsList();
         btnClaim.setOnClickListener(v -> claimReward());
         loadStatus();
+        loadMissions();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (firstResume) {
+            firstResume = false;
+            return;
+        }
+        if (uid != null) {
+            loadMissions();
+        }
+    }
+
+    private void setupMissionsList() {
+        missionAdapter = new DailyMissionAdapter(new DailyMissionAdapter.OnMissionActionListener() {
+            @Override
+            public void onClaimClick(@NonNull DailyMission mission) {
+                claimMission(mission);
+            }
+
+            @Override
+            public void onGoClick(@NonNull DailyMission mission) {
+                navigateForMission(mission);
+            }
+        });
+        rvDailyMissions.setLayoutManager(new LinearLayoutManager(this));
+        rvDailyMissions.setAdapter(missionAdapter);
+    }
+
+    private void navigateForMission(@NonNull DailyMission mission) {
+        String id = mission.getId();
+        if ("public_1_photo".equals(id)) {
+            startActivity(new Intent(this, GalleryActivity.class));
+        } else {
+            startActivity(new Intent(this, CameraActivity.class));
+        }
     }
 
     private void setupSevenDays() {
@@ -147,10 +205,10 @@ public class DailyCheckinActivity extends AppCompatActivity {
         btnClaim.setEnabled(false);
         tvTodayReward.setText("Nhận thưởng qua check-in");
 
-        // Tải số dư xu hiện tại
         coinManager.getUser(uid, new FirestoreHelper.FirestoreCallback<User>() {
             @Override
             public void onSuccess(User user) {
+                if (isFinishing() || isDestroyed()) return;
                 if (user != null) {
                     tvNewBalance.setText(user.getCoins() + " Xu");
                 }
@@ -162,7 +220,9 @@ public class DailyCheckinActivity extends AppCompatActivity {
         });
 
         coinManager.hasClaimedToday(uid, new FirestoreHelper.FirestoreCallback<Boolean>() {
-            @Override public void onSuccess(Boolean claimed) {
+            @Override
+            public void onSuccess(Boolean claimed) {
+                if (isFinishing() || isDestroyed()) return;
                 claimedToday = Boolean.TRUE.equals(claimed);
                 btnClaim.setEnabled(!claimedToday);
                 btnClaim.setAlpha(claimedToday ? 0.5f : 1f);
@@ -172,11 +232,13 @@ public class DailyCheckinActivity extends AppCompatActivity {
                 } else {
                     btnClaim.setText("Điểm danh ngay");
                 }
-                tvStatus.setText(claimedToday
-                        ? "Hôm nay đã điểm danh" : "Bạn chưa điểm danh hôm nay");
+                updateBannerStatus();
                 loadHistory();
             }
-            @Override public void onError(@NonNull String message) {
+
+            @Override
+            public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
                 progressLoading.setVisibility(View.GONE);
                 tvStatus.setText(message);
             }
@@ -186,7 +248,9 @@ public class DailyCheckinActivity extends AppCompatActivity {
     private void loadHistory() {
         FirestoreHelper.getInstance().getClaimsOfUser(uid,
                 new FirestoreHelper.FirestoreCallback<List<RewardClaim>>() {
-                    @Override public void onSuccess(List<RewardClaim> claims) {
+                    @Override
+                    public void onSuccess(List<RewardClaim> claims) {
+                        if (isFinishing() || isDestroyed()) return;
                         progressLoading.setVisibility(View.GONE);
                         Set<String> dates = new HashSet<>();
                         for (RewardClaim claim : claims) {
@@ -212,14 +276,123 @@ public class DailyCheckinActivity extends AppCompatActivity {
                             day.tvDay.setTextColor(getColor(done || isToday ? R.color.deep_teal : R.color.gray_dark));
                             day.tvState.setTextColor(getColor(done || isToday ? R.color.deep_teal : R.color.gray_dark));
                         }
-                        tvStatus.setText((claimedToday ? "Hôm nay đã điểm danh" : "Bạn chưa điểm danh hôm nay")
-                                + " | Streak: " + currentStreak + " ngày");
+                        updateBannerStatus();
                     }
-                    @Override public void onError(@NonNull String message) {
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        if (isFinishing() || isDestroyed()) return;
                         progressLoading.setVisibility(View.GONE);
                         tvStatus.setText(message);
                     }
                 });
+    }
+
+    private void loadMissions() {
+        if (uid == null) {
+            tvMissionError.setVisibility(View.VISIBLE);
+            tvMissionError.setText("Vui lòng đăng nhập để xem nhiệm vụ.");
+            return;
+        }
+        progressMissions.setVisibility(View.VISIBLE);
+        tvMissionError.setVisibility(View.GONE);
+
+        coinManager.getDailyMissions(uid,
+                new FirestoreHelper.FirestoreCallback<FirestoreHelper.DailyMissionsResult>() {
+                    @Override
+                    public void onSuccess(FirestoreHelper.DailyMissionsResult result) {
+                        if (isFinishing() || isDestroyed()) return;
+                        progressMissions.setVisibility(View.GONE);
+                        missionList.clear();
+                        if (result.missions != null) {
+                            missionList.addAll(result.missions);
+                        }
+                        missionAdapter.setItems(missionList);
+                        tvNewBalance.setText(result.coins + " Xu");
+                        updateMissionSummary();
+                        updateBannerStatus();
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        progressMissions.setVisibility(View.GONE);
+                        tvMissionError.setVisibility(View.VISIBLE);
+                        tvMissionError.setText(message);
+                    }
+                });
+    }
+
+    private void claimMission(@NonNull DailyMission mission) {
+        if (uid == null || !mission.canClaim()) return;
+
+        missionAdapter.setClaimingMissionId(mission.getId());
+        coinManager.claimMissionReward(uid, mission.getId(),
+                new FirestoreHelper.FirestoreCallback<FirestoreHelper.MissionClaimResult>() {
+                    @Override
+                    public void onSuccess(FirestoreHelper.MissionClaimResult result) {
+                        if (isFinishing() || isDestroyed()) return;
+                        missionAdapter.setClaimingMissionId(null);
+                        missionAdapter.markClaimed(mission.getId());
+                        for (DailyMission item : missionList) {
+                            if (mission.getId().equals(item.getId())) {
+                                item.setClaimed(true);
+                                break;
+                            }
+                        }
+                        tvNewBalance.setText(result.newBalance + " Xu");
+                        updateMissionSummary();
+                        updateBannerStatus();
+                        CustomAlertDialog.showSuccess(
+                                DailyCheckinActivity.this,
+                                "Nhận thưởng thành công",
+                                "Hoàn thành: " + mission.getTitle()
+                                        + "\nBạn nhận +" + result.rewardCoins + " Xu"
+                                        + "\nSố dư mới: " + result.newBalance + " Xu"
+                        );
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        missionAdapter.setClaimingMissionId(null);
+                        if (message.contains("đã nhận") || message.contains("ALREADY_EXISTS") || message.contains("already")) {
+                            CustomAlertDialog.showWarning(
+                                    DailyCheckinActivity.this,
+                                    "Đã nhận thưởng",
+                                    "Bạn đã nhận thưởng nhiệm vụ này hôm nay rồi."
+                            );
+                            loadMissions();
+                        } else {
+                            CustomAlertDialog.showWarning(
+                                    DailyCheckinActivity.this,
+                                    "Không thể nhận thưởng",
+                                    message
+                            );
+                        }
+                    }
+                });
+    }
+
+    private void updateMissionSummary() {
+        int claimedCount = 0;
+        for (DailyMission mission : missionList) {
+            if (mission.isClaimed()) claimedCount++;
+        }
+        tvMissionSummary.setText(claimedCount + "/" + missionList.size() + " đã nhận");
+    }
+
+    private void updateBannerStatus() {
+        int claimableCount = 0;
+        for (DailyMission mission : missionList) {
+            if (mission.canClaim()) claimableCount++;
+        }
+        String base = claimedToday ? "Hôm nay đã điểm danh" : "Bạn chưa điểm danh hôm nay";
+        if (claimableCount > 0) {
+            tvStatus.setText(base + " | Có " + claimableCount + " nhiệm vụ chờ nhận thưởng!");
+        } else {
+            tvStatus.setText(base + " | Streak: " + currentStreak + " ngày");
+        }
     }
 
     private void claimReward() {
@@ -229,33 +402,36 @@ public class DailyCheckinActivity extends AppCompatActivity {
         btnClaim.setAlpha(0.5f);
         progressLoading.setVisibility(View.VISIBLE);
         coinManager.claimDailyReward(uid, new FirestoreHelper.FirestoreCallback<FirestoreHelper.DailyRewardResult>() {
-            @Override public void onSuccess(FirestoreHelper.DailyRewardResult result) {
+            @Override
+            public void onSuccess(FirestoreHelper.DailyRewardResult result) {
+                if (isFinishing() || isDestroyed()) return;
                 progressLoading.setVisibility(View.GONE);
                 claimedToday = true;
                 btnClaim.setEnabled(false);
                 btnClaim.setAlpha(0.5f);
                 btnClaim.setText("Hôm nay đã điểm danh");
                 currentStreak = result.streak;
-                tvStatus.setText("Nhận " + result.rewardCoins + " Xu | Số dư: "
-                        + result.newBalance + " | Day " + (result.dayIndex + 1)
-                        + "/7 | Streak: " + result.streak);
                 tvTodayReward.setText("+" + result.rewardCoins + " Xu");
                 tvStreak.setText(result.streak + " ngày");
                 tvNewBalance.setText(result.newBalance + " Xu");
+                updateBannerStatus();
                 CustomAlertDialog.showSuccess(DailyCheckinActivity.this, "Điểm danh thành công",
                         "Bạn nhận " + result.rewardCoins + " Xu\nSố dư mới: " + result.newBalance
                                 + "\nNgày: " + (result.dayIndex + 1) + "/7"
                                 + "\nStreak: " + result.streak);
                 loadHistory();
             }
-            @Override public void onError(@NonNull String message) {
+
+            @Override
+            public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
                 progressLoading.setVisibility(View.GONE);
-                if (message != null && (message.contains("đã điểm danh") || message.contains("ALREADY_EXISTS") || message.contains("already"))) {
+                if (message.contains("đã điểm danh") || message.contains("ALREADY_EXISTS") || message.contains("already")) {
                     claimedToday = true;
                     btnClaim.setEnabled(false);
                     btnClaim.setAlpha(0.5f);
                     btnClaim.setText("Hôm nay đã điểm danh");
-                    tvStatus.setText("Hôm nay đã điểm danh | Streak: " + currentStreak + " ngày");
+                    updateBannerStatus();
                     CustomAlertDialog.showWarning(DailyCheckinActivity.this, "Đã điểm danh",
                             "Hôm nay bạn đã điểm danh nhận xu rồi. Hãy quay lại vào ngày mai nhé!");
                     loadHistory();

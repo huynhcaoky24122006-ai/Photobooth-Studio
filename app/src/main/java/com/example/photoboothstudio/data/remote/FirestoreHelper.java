@@ -3,6 +3,7 @@ package com.example.photoboothstudio.data.remote;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.photoboothstudio.models.DailyMission;
 import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.models.RewardClaim;
@@ -18,6 +19,7 @@ import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -61,6 +63,37 @@ public class FirestoreHelper {
         }
     }
 
+    public static class DailyMissionsResult {
+        public final String date;
+        public final int coins;
+        public final List<DailyMission> missions;
+
+        public DailyMissionsResult(String date, int coins, List<DailyMission> missions) {
+            this.date = date;
+            this.coins = coins;
+            this.missions = missions;
+        }
+    }
+
+    public static class MissionClaimResult {
+        public final String missionId;
+        public final int newBalance;
+        public final int rewardCoins;
+        public final String claimDate;
+
+        public MissionClaimResult(
+                String missionId,
+                int newBalance,
+                int rewardCoins,
+                String claimDate
+        ) {
+            this.missionId = missionId;
+            this.newBalance = newBalance;
+            this.rewardCoins = rewardCoins;
+            this.claimDate = claimDate;
+        }
+    }
+
     // ==================== TÊN COLLECTION / FIELD ====================
 
     public static final String COL_USERS = "users";
@@ -68,6 +101,7 @@ public class FirestoreHelper {
     public static final String COL_STICKERS = "stickers";
     public static final String COL_PHOTOS = "photos";
     public static final String COL_REWARD_CLAIMS = "reward_claims";
+    public static final String COL_MISSION_CLAIMS = "mission_claims";
 
     public static final String FIELD_ROLE = "role";
     public static final String FIELD_COINS = "coins";
@@ -430,6 +464,104 @@ public class FirestoreHelper {
                     callback.onSuccess(claims);
                 })
                 .addOnFailureListener(e -> callback.onError(toMessage(e)));
+    }
+
+    // ==================== NHIỆM VỤ HẰNG NGÀY ====================
+
+    /** Lấy danh sách nhiệm vụ hằng ngày và tiến độ từ Callable Function. */
+    public void getDailyMissions(
+            String uid,
+            @NonNull FirestoreCallback<DailyMissionsResult> callback
+    ) {
+        if (!requireCurrentUser(uid, callback)) {
+            return;
+        }
+
+        functions.getHttpsCallable("getDailyMissions")
+                .call(new HashMap<>())
+                .addOnSuccessListener(result -> {
+                    Object raw = result.getData();
+                    if (!(raw instanceof Map)) {
+                        callback.onError("Dữ liệu nhiệm vụ không hợp lệ.");
+                        return;
+                    }
+
+                    try {
+                        Map<?, ?> data = (Map<?, ?>) raw;
+                        String date = (String) data.get("date");
+                        int coins = data.get("coins") instanceof Number
+                                ? ((Number) data.get("coins")).intValue() : 0;
+
+                        List<DailyMission> missions = new ArrayList<>();
+                        Object rawList = data.get("missions");
+                        if (rawList instanceof List) {
+                            for (Object entry : (List<?>) rawList) {
+                                if (!(entry instanceof Map)) continue;
+                                Map<?, ?> item = (Map<?, ?>) entry;
+                                missions.add(new DailyMission(
+                                        String.valueOf(item.get("id")),
+                                        String.valueOf(item.get("title")),
+                                        String.valueOf(item.get("description")),
+                                        item.get("rewardCoins") instanceof Number
+                                                ? ((Number) item.get("rewardCoins")).intValue() : 0,
+                                        item.get("progress") instanceof Number
+                                                ? ((Number) item.get("progress")).intValue() : 0,
+                                        item.get("target") instanceof Number
+                                                ? ((Number) item.get("target")).intValue() : 1,
+                                        Boolean.TRUE.equals(item.get("completed")),
+                                        Boolean.TRUE.equals(item.get("claimed"))
+                                ));
+                            }
+                        }
+
+                        callback.onSuccess(new DailyMissionsResult(date, coins, missions));
+                    } catch (Exception e) {
+                        callback.onError("Không thể đọc danh sách nhiệm vụ.");
+                    }
+                })
+                .addOnFailureListener(e -> callback.onError(toCallableMessage(e)));
+    }
+
+    /** Nhận thưởng một nhiệm vụ đã hoàn thành qua Callable Function. */
+    public void claimMissionReward(
+            String uid,
+            @NonNull String missionId,
+            @NonNull FirestoreCallback<MissionClaimResult> callback
+    ) {
+        if (isEmpty(missionId)) {
+            callback.onError("Thiếu mã nhiệm vụ.");
+            return;
+        }
+        if (!requireCurrentUser(uid, callback)) {
+            return;
+        }
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("missionId", missionId);
+
+        functions.getHttpsCallable("claimMissionReward")
+                .call(payload)
+                .addOnSuccessListener(result -> {
+                    Object raw = result.getData();
+                    if (!(raw instanceof Map)) {
+                        callback.onError("Dữ liệu nhận thưởng không hợp lệ.");
+                        return;
+                    }
+
+                    try {
+                        Map<?, ?> data = (Map<?, ?>) raw;
+                        MissionClaimResult claimResult = new MissionClaimResult(
+                                (String) data.get("missionId"),
+                                ((Number) data.get("newBalance")).intValue(),
+                                ((Number) data.get("rewardCoins")).intValue(),
+                                (String) data.get("claimDate")
+                        );
+                        callback.onSuccess(claimResult);
+                    } catch (Exception e) {
+                        callback.onError("Không thể đọc kết quả nhận thưởng.");
+                    }
+                })
+                .addOnFailureListener(e -> callback.onError(toCallableMessage(e)));
     }
 
     // ==================== FRAME / STICKER ====================

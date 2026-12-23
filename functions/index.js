@@ -228,6 +228,9 @@ const guest = require("./guest");
 // Coin Transactions
 const coin = require("./coin");
 
+// Daily Missions
+const missions = require("./missions");
+
 // Admin Operations
 const adminOperations = require("./admin");
 
@@ -235,5 +238,5 @@ const adminOperations = require("./admin");
 // 6. EXPORT TOÀN BỘ CLOUD FUNCTIONS
 // ======================================================
 
-Object.assign(exports, guest, coin, adminOperations);
+Object.assign(exports, guest, coin, missions, adminOperations);
 Object.assign(exports, require("./featured"));
