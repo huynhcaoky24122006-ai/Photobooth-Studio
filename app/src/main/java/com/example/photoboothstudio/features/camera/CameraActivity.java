@@ -86,6 +86,7 @@ public class CameraActivity extends AppCompatActivity {
 
     public static final String EXTRA_SELECTED_FRAME_ID = "extra_selected_frame_id";
     public static final String EXTRA_SELECTED_STICKER_ID = "extra_selected_sticker_id";
+    public static final String EXTRA_ADMIN_PREVIEW = "extra_admin_preview";
 
     private static final int COUNTDOWN_SHORT_SECONDS = 3;
     private static final int COUNTDOWN_LONG_SECONDS = 5;

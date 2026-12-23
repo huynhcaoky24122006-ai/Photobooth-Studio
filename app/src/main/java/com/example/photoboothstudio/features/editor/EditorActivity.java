@@ -53,6 +53,7 @@ import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.ResourceStatusHelper;
+import com.example.photoboothstudio.utils.RoleManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 
@@ -104,6 +105,8 @@ public class EditorActivity extends AppCompatActivity {
 
     private User currentUser;
     private boolean userLoaded;
+    private boolean adminPreview;
+    private boolean adminPreviewAuthorized;
     private View selectedSticker;
     private Frame currentSelectedFrame;
     private Bitmap currentFrameRawBitmap;
@@ -119,6 +122,7 @@ public class EditorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        adminPreview = getIntent().getBooleanExtra(CameraActivity.EXTRA_ADMIN_PREVIEW, false);
         SystemBars.enableLight(this);
         setContentView(R.layout.activity_editor);
 
@@ -172,6 +176,11 @@ public class EditorActivity extends AppCompatActivity {
         setupIntensitySlider();
         applyCurrentFilter();
         selectTab(0);
+        if (adminPreview) {
+            RoleManager.requireAdminPreview(this, allowed -> {
+                adminPreviewAuthorized = allowed;
+            });
+        }
     }
 
     @Override
@@ -838,7 +847,7 @@ public class EditorActivity extends AppCompatActivity {
     // ================= Xuất ảnh =================
 
     private void exportImage() {
-        if (sourceBitmap == null) {
+        if (adminPreview || sourceBitmap == null) {
             return;
         }
 
