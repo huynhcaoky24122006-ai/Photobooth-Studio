@@ -67,7 +67,7 @@
 
     </LinearLayout>
 
-    <!-- Thanh lọc tài nguyên (Tất cả / Đã sở hữu / Chưa mua / VIP) -->
+    <!-- Thanh lọc tài nguyên (Tất cả / Miễn phí / Trả phí / VIP / Đã sở hữu) -->
     <HorizontalScrollView
         android:id="@+id/scrollResourceFilters"
         android:layout_width="match_parent"
@@ -95,20 +95,20 @@
                 android:text="Tất cả" />
 
             <com.google.android.material.chip.Chip
-                android:id="@+id/chipFilterOwned"
-                style="@style/DS.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checkable="true"
-                android:text="Đã sở hữu" />
-
-            <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterFree"
                 style="@style/DS.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checkable="true"
-                android:text="Chưa mua" />
+                android:text="Miễn phí" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipFilterPaid"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Trả phí" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFilterVip"
@@ -117,6 +117,14 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:text="VIP" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipFilterOwned"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Đã sở hữu" />
 
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
