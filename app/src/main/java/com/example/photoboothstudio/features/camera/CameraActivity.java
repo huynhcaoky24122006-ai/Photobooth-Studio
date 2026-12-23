@@ -256,6 +256,7 @@ public class CameraActivity extends AppCompatActivity {
         setupListeners();
 
         if (adminPreview) {
+            findViewById(R.id.adminPreviewNotice).setVisibility(View.VISIBLE);
             RoleManager.requireAdminPreview(this, allowed -> {
                 adminPreviewAuthorized = allowed;
                 if (allowed && !previewCameraRequested) {
