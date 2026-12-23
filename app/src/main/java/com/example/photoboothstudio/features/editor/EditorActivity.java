@@ -53,6 +53,7 @@ import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.ResourceStatusHelper;
+import com.example.photoboothstudio.utils.RoleManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 
@@ -104,6 +105,8 @@ public class EditorActivity extends AppCompatActivity {
 
     private User currentUser;
     private boolean userLoaded;
+    private boolean adminPreview;
+    private boolean adminPreviewAuthorized;
     private View selectedSticker;
     private Frame currentSelectedFrame;
     private Bitmap currentFrameRawBitmap;
@@ -119,6 +122,7 @@ public class EditorActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        adminPreview = getIntent().getBooleanExtra(CameraActivity.EXTRA_ADMIN_PREVIEW, false);
         SystemBars.enableLight(this);
         setContentView(R.layout.activity_editor);
 
@@ -172,6 +176,16 @@ public class EditorActivity extends AppCompatActivity {
         setupIntensitySlider();
         applyCurrentFilter();
         selectTab(0);
+        if (adminPreview) {
+            RoleManager.requireAdminPreview(this, allowed -> {
+                adminPreviewAuthorized = allowed;
+                if (allowed) {
+                    refreshFilteredLists();
+                    tryApplyPendingInventoryFrame();
+                    tryApplyPendingInventorySticker();
+                }
+            });
+        }
     }
 
     @Override
@@ -257,7 +271,14 @@ public class EditorActivity extends AppCompatActivity {
         ImageButton btnBack = findViewById(R.id.btnBack);
         MaterialButton btnDone = findViewById(R.id.btnDone);
         btnBack.setOnClickListener(v -> finish());
-        btnDone.setOnClickListener(v -> exportImage());
+        if (adminPreview) {
+            TextView title = findViewById(R.id.editorTitle);
+            title.setText("Xem thử ảnh");
+            findViewById(R.id.adminEditorPreviewNotice).setVisibility(View.VISIBLE);
+            if (chipFilterOwned != null) chipFilterOwned.setVisibility(View.GONE);
+            btnDone.setText("Chụp lại");
+            btnDone.setOnClickListener(v -> finish());
+        } else btnDone.setOnClickListener(v -> exportImage());
     }
 
     private void setupTabs() {
@@ -679,11 +700,13 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
+        if (adminPreview) return adminPreviewAuthorized;
         return ResourceStatusHelper.canUse(resourceId, isVipResource, priceInCoins, ownedIds, currentUser);
     }
 
     private void tryApplyPendingInventoryFrame() {
-        if (pendingFrameId == null || !userLoaded || allFrames.isEmpty()) {
+        if (pendingFrameId == null || !userLoaded || allFrames.isEmpty()
+                || (adminPreview && !adminPreviewAuthorized)) {
             return;
         }
         String targetId = pendingFrameId;
@@ -718,7 +741,8 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void tryApplyPendingInventorySticker() {
-        if (pendingStickerId == null || !userLoaded || allStickers.isEmpty()) {
+        if (pendingStickerId == null || !userLoaded || allStickers.isEmpty()
+                || (adminPreview && !adminPreviewAuthorized)) {
             return;
         }
         String targetId = pendingStickerId;
@@ -744,6 +768,7 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void showResourceLocked(boolean isVip, int priceInCoins) {
+        if (adminPreview) return;
         String msg;
         if (isVip && (currentUser == null || !currentUser.isVIP())) {
             msg = "Mục này dành riêng cho thành viên VIP.";
@@ -838,7 +863,7 @@ public class EditorActivity extends AppCompatActivity {
     // ================= Xuất ảnh =================
 
     private void exportImage() {
-        if (sourceBitmap == null) {
+        if (adminPreview || sourceBitmap == null) {
             return;
         }
 
@@ -948,5 +973,12 @@ public class EditorActivity extends AppCompatActivity {
                 tryApplyPendingInventorySticker();
             }
         });
+    }
+
+    @Override protected void onDestroy() {
+        if (adminPreview && isFinishing()) {
+            CameraUtils.deleteAdminPreviewPhoto(this, sourceImagePath);
+        }
+        super.onDestroy();
     }
 }

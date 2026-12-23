@@ -29,6 +29,7 @@
             app:tint="@color/deep_teal" />
 
         <TextView
+            android:id="@+id/editorTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -66,6 +67,20 @@
             app:cornerRadius="21dp" />
 
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/adminEditorPreviewNotice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/ds_paper"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp"
+        android:text="Admin · Thử mọi khung và sticker, ảnh không được đăng hoặc lưu vào thư viện."
+        android:textColor="@color/deep_teal"
+        android:textSize="12sp"
+        android:visibility="gone" />
 
     <!-- Thanh lọc tài nguyên (Tất cả / Miễn phí / Trả phí / VIP / Đã sở hữu) -->
     <HorizontalScrollView

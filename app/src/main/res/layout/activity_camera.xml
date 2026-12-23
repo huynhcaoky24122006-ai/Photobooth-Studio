@@ -119,6 +119,22 @@
         </LinearLayout>
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/adminPreviewNotice"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:gravity="center"
+        android:paddingVertical="5dp"
+        android:text="Camera Preview · Admin"
+        android:textColor="@android:color/white"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topBar" />
+
     <!-- Stage: layout cells (1x1, 2x2, Strip 3) with the PreviewView inside the active cell -->
     <FrameLayout
         android:id="@+id/cameraStageContainer"
@@ -131,7 +147,7 @@
         app:layout_constraintBottom_toTopOf="@id/layoutPanel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/topBar">
+        app:layout_constraintTop_toBottomOf="@id/adminPreviewNotice">
 
         <androidx.camera.view.PreviewView
             android:id="@+id/previewView"

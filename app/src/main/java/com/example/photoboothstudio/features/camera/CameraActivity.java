@@ -67,6 +67,7 @@ import com.example.photoboothstudio.models.LayoutConfig;
 import com.example.photoboothstudio.models.LayoutGeometry;
 import com.example.photoboothstudio.utils.CameraUtils;
 import com.example.photoboothstudio.utils.PermissionHelper;
+import com.example.photoboothstudio.utils.RoleManager;
 import com.google.android.material.chip.ChipGroup;
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -86,6 +87,7 @@ public class CameraActivity extends AppCompatActivity {
 
     public static final String EXTRA_SELECTED_FRAME_ID = "extra_selected_frame_id";
     public static final String EXTRA_SELECTED_STICKER_ID = "extra_selected_sticker_id";
+    public static final String EXTRA_ADMIN_PREVIEW = "extra_admin_preview";
 
     private static final int COUNTDOWN_SHORT_SECONDS = 3;
     private static final int COUNTDOWN_LONG_SECONDS = 5;
@@ -152,6 +154,9 @@ public class CameraActivity extends AppCompatActivity {
     private int currentLensFacing = CameraSelector.LENS_FACING_BACK;
     private String selectedFrameId;
     private String selectedStickerId;
+    private boolean adminPreview;
+    private boolean adminPreviewAuthorized;
+    private boolean previewCameraRequested;
 
     // Thời gian đếm ngược đang chọn (giây); áp dụng cho mọi tấm trong một lượt chụp.
     private int countdownSeconds = COUNTDOWN_SHORT_SECONDS;
@@ -163,7 +168,8 @@ public class CameraActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 Boolean granted = result.get(Manifest.permission.CAMERA);
                 if (Boolean.TRUE.equals(granted) || PermissionHelper.hasCameraPermission(this)) {
-                    startCamera();
+                    if (!adminPreview || adminPreviewAuthorized) startCamera();
+                    else previewCameraRequested = false;
                 } else {
                     CustomAlertDialog.showWarning(this, "Thiếu quyền Camera",
                             "Ứng dụng cần quyền Camera để chụp ảnh. Vui lòng cấp quyền trong phần Cài đặt.");
@@ -174,6 +180,7 @@ public class CameraActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        adminPreview = getIntent().getBooleanExtra(EXTRA_ADMIN_PREVIEW, false);
         SystemBars.enableDark(this);
         setContentView(R.layout.activity_camera);
 
@@ -248,6 +255,19 @@ public class CameraActivity extends AppCompatActivity {
         setupEffectChips();
         setupListeners();
 
+        if (adminPreview) {
+            findViewById(R.id.adminPreviewNotice).setVisibility(View.VISIBLE);
+            RoleManager.requireAdminPreview(this, allowed -> {
+                adminPreviewAuthorized = allowed;
+                if (allowed && !previewCameraRequested) {
+                    previewCameraRequested = true;
+                    requestCameraPermission();
+                }
+            });
+        } else requestCameraPermission();
+    }
+
+    private void requestCameraPermission() {
         if (PermissionHelper.hasCameraPermission(this)) {
             startCamera();
         } else {
@@ -958,6 +978,7 @@ public class CameraActivity extends AppCompatActivity {
     // ================= Luồng chụp ảnh =================
 
     private void startCaptureSequence() {
+        if (adminPreview && !adminPreviewAuthorized) return;
         if (capturing || composingCollage || imageCapture == null || selectedLayout == null) {
             return;
         }
@@ -1162,7 +1183,9 @@ public class CameraActivity extends AppCompatActivity {
                 try {
                     collage = CameraUtils.composeCollage(shots, layout);
                     path = CameraUtils.saveBitmapToCachePng(
-                            getApplicationContext(), collage, "capture_" + System.currentTimeMillis());
+                            getApplicationContext(), collage,
+                            (adminPreview ? CameraUtils.ADMIN_PREVIEW_PREFIX : "capture_")
+                                    + System.currentTimeMillis());
                 } catch (Exception | OutOfMemoryError e) {
                     Log.e(TAG, "Collage failed", e);
                 } finally {
@@ -1190,6 +1213,7 @@ public class CameraActivity extends AppCompatActivity {
             }
         }
         if (destroyed || isFinishing()) {
+            if (adminPreview) CameraUtils.deleteAdminPreviewPhoto(this, path);
             return;
         }
         activeShotIndex = 0;
@@ -1198,7 +1222,8 @@ public class CameraActivity extends AppCompatActivity {
         if (pendingRebind) {
             bindCameraUseCases();
         }
-        if (session != captureSessionId) {
+        if (session != captureSessionId || (adminPreview && !adminPreviewAuthorized)) {
+            if (adminPreview) CameraUtils.deleteAdminPreviewPhoto(this, path);
             return; // cancelled (e.g. app went to background) while composing
         }
         if (path == null) {
@@ -1209,6 +1234,7 @@ public class CameraActivity extends AppCompatActivity {
         Intent intent = new Intent(this, EditorActivity.class);
         intent.putExtra(EditorActivity.EXTRA_IMAGE_PATH, path);
         intent.putExtra(EditorActivity.EXTRA_LAYOUT_CONFIG, layout);
+        if (adminPreview) intent.putExtra(EXTRA_ADMIN_PREVIEW, true);
         if (frameId != null) {
             intent.putExtra(EXTRA_SELECTED_FRAME_ID, frameId);
         }
@@ -1295,7 +1321,7 @@ public class CameraActivity extends AppCompatActivity {
     }
 
     private void navigateBack() {
-        if ("GUEST".equalsIgnoreCase(SharedPrefManager.getInstance(this).getUserRole())) {
+        if (!adminPreview && "GUEST".equalsIgnoreCase(SharedPrefManager.getInstance(this).getUserRole())) {
             Intent intent = new Intent(this, WelcomeActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);
