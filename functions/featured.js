@@ -301,6 +301,16 @@ exports.removeFeaturedWhenPhotoDeleted = onDocumentDeleted({region, document: "p
   if (uid) await removePost(uid, {photoId: event.params.photoId});
 });
 
+// Publication IDs are unique, so deleting old interactions cannot remove a repost's data.
+exports.cleanupFeaturedInteractions = onDocumentDeleted({
+  region, document: "featured_photos/{uid}", retry: true,
+}, async (event) => {
+  const imageName = event.data?.get("imageName");
+  if (typeof imageName !== "string" || !imageName) return;
+  const interactions = posts.doc(event.params.uid).collection("publications").doc(imageName);
+  await db.recursiveDelete(interactions);
+});
+
 exports.cleanupExpiredFeaturedPhotos = onSchedule({region, schedule: "* * * * *"}, async () => {
   const cutoff = Timestamp.fromMillis(Date.now() - featuredDurationMs);
   const expired = await posts.where("publishedAt", "<=", cutoff).limit(100).get();
