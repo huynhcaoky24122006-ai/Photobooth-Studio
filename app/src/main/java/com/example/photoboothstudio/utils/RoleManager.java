@@ -51,6 +51,50 @@ public final class RoleManager {
         void update(boolean allowed);
     }
 
+    public static void requireAdminPreview(AppCompatActivity activity, AdminAccess access) {
+        String uid = FirebaseAuth.getInstance().getUid();
+        View content = activity.findViewById(android.R.id.content);
+        content.setVisibility(View.INVISIBLE);
+        if (uid == null) {
+            activity.finish();
+            return;
+        }
+        activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            ListenerRegistration registration;
+            final FirebaseAuth.AuthStateListener sessionListener = auth -> {
+                if (!uid.equals(auth.getUid())) activity.finish();
+            };
+
+            @Override public void onStart(@NonNull LifecycleOwner owner) {
+                FirebaseAuth.getInstance().addAuthStateListener(sessionListener);
+                registration = FirebaseFirestore.getInstance().collection("users").document(uid)
+                        .addSnapshotListener(MetadataChanges.INCLUDE, (profile, error) -> {
+                            if (activity.isFinishing() || activity.isDestroyed()) return;
+                            if (profile != null && (profile.getMetadata().isFromCache()
+                                    || profile.getMetadata().hasPendingWrites())) {
+                                content.setVisibility(View.INVISIBLE);
+                                access.update(false);
+                                return;
+                            }
+                            boolean allowed = error == null && profile != null && profile.exists()
+                                    && uid.equals(FirebaseAuth.getInstance().getUid())
+                                    && "ADMIN".equals(profile.getString("role"))
+                                    && !Boolean.TRUE.equals(profile.getBoolean("locked"));
+                            content.setVisibility(allowed ? View.VISIBLE : View.INVISIBLE);
+                            access.update(allowed);
+                            if (!allowed) activity.finish();
+                        });
+            }
+
+            @Override public void onStop(@NonNull LifecycleOwner owner) {
+                if (registration != null) registration.remove();
+                FirebaseAuth.getInstance().removeAuthStateListener(sessionListener);
+                access.update(false);
+                content.setVisibility(View.INVISIBLE);
+            }
+        });
+    }
+
     public static ListenerRegistration observeAdmin(String uid, AdminAccess access) {
         return FirebaseFirestore.getInstance().collection("users").document(uid)
                 .addSnapshotListener(MetadataChanges.INCLUDE, (profile, error) -> {
