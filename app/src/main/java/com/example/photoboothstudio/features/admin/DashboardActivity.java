@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.example.photoboothstudio.R;
+import com.example.photoboothstudio.features.camera.CameraActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.firebase.firestore.AggregateSource;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -57,6 +58,11 @@ public class DashboardActivity extends AdminActivity {
                 () -> startActivity(new Intent(this, UserMgmtActivity.class)));
         addNavigation("Đăng khung ảnh / sticker", R.drawable.ic_nav_gallery, PEACH,
                 () -> startActivity(new Intent(this, ResourceMgmtActivity.class)));
+        addNavigation("Camera Preview", R.drawable.ic_nav_camera, 0xFFEAE7F3,
+                () -> {
+                    if (canAct()) startActivity(new Intent(this, CameraActivity.class)
+                            .putExtra(CameraActivity.EXTRA_ADMIN_PREVIEW, true));
+                });
         MaterialButton logout = actionButton(content, "Đăng xuất", false, this::logout);
         logout.setIconResource(R.drawable.ic_logout);
         logout.setIconTint(ColorStateList.valueOf(INK));
