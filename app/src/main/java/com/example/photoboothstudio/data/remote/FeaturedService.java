@@ -18,6 +18,7 @@ import com.google.firebase.functions.FirebaseFunctionsException;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -100,6 +101,31 @@ public final class FeaturedService {
 
     public static Task<Void> withdraw() {
         return call("withdrawFeaturedPhoto", Collections.emptyMap());
+    }
+
+    private static DocumentReference interactions(DocumentSnapshot post) {
+        return post.getReference().collection("publications").document(post.getString("imageName"));
+    }
+
+    public static Task<String> ownReaction(DocumentSnapshot post, String uid) {
+        return interactions(post).collection("likes").document(uid).get(Source.SERVER)
+                .onSuccessTask(snapshot -> {
+                    String reaction = snapshot.getString("reaction");
+                    return Tasks.forResult(snapshot.exists() ? (reaction == null ? "LOVE" : reaction) : null);
+                });
+    }
+
+    private static Map<String, Object> interactionInput(DocumentSnapshot post) {
+        Map<String, Object> input = new HashMap<>();
+        input.put("targetUid", post.getId());
+        input.put("publication", post.getString("imageName"));
+        return input;
+    }
+
+    public static Task<Void> setReaction(DocumentSnapshot post, String reaction) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("reaction", reaction);
+        return call("setFeaturedLike", input);
     }
 
     public static String message(Exception error) {
