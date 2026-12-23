@@ -25,6 +25,7 @@ import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Photo;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
@@ -242,7 +243,11 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
         if (allFrames != null) {
             for (Frame f : allFrames) {
                 if ("frame_none".equals(f.getId())) continue;
-                if (unlockedIds.contains(f.getId())) {
+                boolean isOwned = unlockedIds.contains(f.getId());
+                boolean isUsableVip = f.isVIP() && currentUser != null && currentUser.isVIP();
+                boolean isFree = !f.isVIP() && f.getPriceInCoins() <= 0;
+
+                if (isOwned || isUsableVip || isFree) {
                     ownedFrames.add(f);
                 }
             }
@@ -290,7 +295,11 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
         List<Sticker> ownedStickers = new ArrayList<>();
         if (allStickers != null) {
             for (Sticker s : allStickers) {
-                if (unlockedIds.contains(s.getId())) {
+                boolean isOwned = unlockedIds.contains(s.getId());
+                boolean isUsableVip = s.isVIP() && currentUser != null && currentUser.isVIP();
+                boolean isFree = !s.isVIP() && s.getPriceInCoins() <= 0;
+
+                if (isOwned || isUsableVip || isFree) {
                     ownedStickers.add(s);
                 }
             }
@@ -309,7 +318,7 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
         if (!isAdded()) return;
         List<String> owned = currentUser != null && currentUser.getUnlockedFrameIds() != null
                 ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
-        if (!com.example.photoboothstudio.utils.ResourceStatusHelper.canUse(
+        if (!ResourceStatusHelper.canUse(
                 frame.getId(), frame.isVIP(), frame.getPriceInCoins(), owned, currentUser)) {
             Toast.makeText(requireContext(), "Bạn chưa sở hữu Frame này.", Toast.LENGTH_SHORT).show();
             return;
@@ -324,7 +333,7 @@ public class GalleryFragment extends Fragment implements InventoryAdapter.OnItem
         if (!isAdded()) return;
         List<String> owned = currentUser != null && currentUser.getUnlockedStickerIds() != null
                 ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
-        if (!com.example.photoboothstudio.utils.ResourceStatusHelper.canUse(
+        if (!ResourceStatusHelper.canUse(
                 sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), owned, currentUser)) {
             Toast.makeText(requireContext(), "Bạn chưa sở hữu Sticker này.", Toast.LENGTH_SHORT).show();
             return;

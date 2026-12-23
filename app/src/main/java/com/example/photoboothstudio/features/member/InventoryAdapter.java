@@ -1,6 +1,7 @@
 package com.example.photoboothstudio.features.member;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * InventoryAdapter hiển thị các vật phẩm Frame và Sticker đã sở hữu trong Kho đồ.
+ * InventoryAdapter hiển thị các vật phẩm Frame và Sticker trong Kho đồ.
  */
 public class InventoryAdapter extends RecyclerView.Adapter<InventoryAdapter.ViewHolder> {
 
@@ -85,12 +86,20 @@ public class InventoryAdapter extends RecyclerView.Adapter<InventoryAdapter.View
 
             holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
             holder.tvOwnedBadge.setVisibility(View.VISIBLE);
-            holder.tvOwnedBadge.setText("Đã sở hữu");
+            
+            if (frame.isVIP()) {
+                holder.tvOwnedBadge.setText("VIP");
+            } else if (frame.getPriceInCoins() <= 0) {
+                holder.tvOwnedBadge.setText("Miễn phí");
+            } else {
+                holder.tvOwnedBadge.setText("Đã mua");
+            }
 
             holder.btnBuy.setText("Dùng ngay");
             holder.btnBuy.setEnabled(true);
-            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+            holder.btnBuy.setBackgroundTintList(ColorStateList.valueOf(
                     ContextCompat.getColor(context, R.color.ds_accent)));
+            holder.btnBuy.setTextColor(ContextCompat.getColor(context, R.color.ds_on_accent));
 
             holder.btnBuy.setOnClickListener(v -> {
                 if (listener != null) listener.onUseFrame(frame);
@@ -109,12 +118,20 @@ public class InventoryAdapter extends RecyclerView.Adapter<InventoryAdapter.View
 
             holder.tvVipBadge.setVisibility(sticker.isVIP() ? View.VISIBLE : View.GONE);
             holder.tvOwnedBadge.setVisibility(View.VISIBLE);
-            holder.tvOwnedBadge.setText("Đã sở hữu");
+
+            if (sticker.isVIP()) {
+                holder.tvOwnedBadge.setText("VIP");
+            } else if (sticker.getPriceInCoins() <= 0) {
+                holder.tvOwnedBadge.setText("Miễn phí");
+            } else {
+                holder.tvOwnedBadge.setText("Đã mua");
+            }
 
             holder.btnBuy.setText("Dùng ngay");
             holder.btnBuy.setEnabled(true);
-            holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+            holder.btnBuy.setBackgroundTintList(ColorStateList.valueOf(
                     ContextCompat.getColor(context, R.color.ds_accent)));
+            holder.btnBuy.setTextColor(ContextCompat.getColor(context, R.color.ds_on_accent));
 
             holder.btnBuy.setOnClickListener(v -> {
                 if (listener != null) listener.onUseSticker(sticker);
