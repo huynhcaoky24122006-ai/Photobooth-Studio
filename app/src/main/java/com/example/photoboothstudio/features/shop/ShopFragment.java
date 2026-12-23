@@ -22,7 +22,7 @@ import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
 import com.example.photoboothstudio.utils.CoinManager;
-import com.google.android.material.chip.Chip;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.firestore.ListenerRegistration;
 
@@ -35,9 +35,6 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     private ProgressBar progressLoading;
     private RecyclerView rvShop;
     private ShopAdapter adapter;
-    private Chip chipAll;
-    private Chip chipFrames;
-    private Chip chipStickers;
     private ResourceRepository resourceRepository;
     private CoinManager coinManager;
     private User currentUser;
@@ -57,14 +54,11 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
         tvMessage = view.findViewById(R.id.tvMessage);
         progressLoading = view.findViewById(R.id.progressLoading);
         rvShop = view.findViewById(R.id.rvShop);
-        chipAll = view.findViewById(R.id.chipAll);
-        chipFrames = view.findViewById(R.id.chipFrames);
-        chipStickers = view.findViewById(R.id.chipStickers);
 
         rvShop.setLayoutManager(new GridLayoutManager(requireContext(), 2));
         adapter = new ShopAdapter(new ArrayList<>(), new ArrayList<>(), this, this);
         rvShop.setAdapter(adapter);
-        setupFilters();
+        setupFilters(view);
 
         resourceRepository = ResourceRepository.getInstance(requireContext());
         coinManager = CoinManager.getInstance();
@@ -97,6 +91,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                     tvCoins.setText(user.getCoins() + " Xu");
                 }
                 if (adapter != null) {
+                    adapter.setCurrentUser(user);
                     adapter.setOwned(
                             user.getUnlockedFrameIds() == null ? new ArrayList<>() : user.getUnlockedFrameIds(),
                             user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
@@ -116,22 +111,38 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
         }
     }
 
-    private void setupFilters() {
-        ChipGroup chipGroupFilters = getView() != null ? getView().findViewById(R.id.chipGroupFilters) : null;
-        if (chipGroupFilters != null) {
-            chipGroupFilters.setSelectionRequired(true);
-            chipGroupFilters.setOnCheckedChangeListener((group, checkedId) -> {
+    private void setupFilters(View view) {
+        ChipGroup chipGroupTypeFilters = view.findViewById(R.id.chipGroupTypeFilters);
+        if (chipGroupTypeFilters != null) {
+            chipGroupTypeFilters.setSelectionRequired(true);
+            chipGroupTypeFilters.setOnCheckedChangeListener((group, checkedId) -> {
                 if (checkedId == R.id.chipAll) {
-                    adapter.setFilter(ShopAdapter.Filter.ALL);
+                    adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL);
                 } else if (checkedId == R.id.chipFrames) {
-                    adapter.setFilter(ShopAdapter.Filter.FRAMES);
+                    adapter.setTypeFilter(ShopAdapter.TypeFilter.FRAMES);
                 } else if (checkedId == R.id.chipStickers) {
-                    adapter.setFilter(ShopAdapter.Filter.STICKERS);
+                    adapter.setTypeFilter(ShopAdapter.TypeFilter.STICKERS);
                 }
             });
         }
-        chipAll.setChecked(true);
-        adapter.setFilter(ShopAdapter.Filter.ALL);
+
+        ChipGroup chipGroupTierFilters = view.findViewById(R.id.chipGroupTierFilters);
+        if (chipGroupTierFilters != null) {
+            chipGroupTierFilters.setSelectionRequired(true);
+            chipGroupTierFilters.setOnCheckedChangeListener((group, checkedId) -> {
+                if (checkedId == R.id.chipTierAll) {
+                    adapter.setTierFilter(ShopAdapter.TierFilter.ALL);
+                } else if (checkedId == R.id.chipTierFree) {
+                    adapter.setTierFilter(ShopAdapter.TierFilter.FREE);
+                } else if (checkedId == R.id.chipTierPaid) {
+                    adapter.setTierFilter(ShopAdapter.TierFilter.PAID);
+                } else if (checkedId == R.id.chipTierVip) {
+                    adapter.setTierFilter(ShopAdapter.TierFilter.VIP);
+                } else if (checkedId == R.id.chipTierOwned) {
+                    adapter.setTierFilter(ShopAdapter.TierFilter.OWNED);
+                }
+            });
+        }
     }
 
     private void loadShop() {
@@ -155,6 +166,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                 }
                 currentUser = user;
                 tvCoins.setText(user.getCoins() + " Xu");
+                adapter.setCurrentUser(user);
                 resourceRepository.refreshResources(new ResourceRepository.ResourcesCallback() {
                     @Override
                     public void onSuccess(@NonNull List<Frame> frames, @NonNull List<Sticker> stickers) {
@@ -174,7 +186,6 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
 
                     @Override
                     public void onPersistenceError(String message) {
-                        // Vẫn hiển thị dữ liệu remote/cache thành công, chỉ log persistence warning
                     }
 
                     @Override
@@ -200,8 +211,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     @Override
     public void onViewFrameDetails(@NonNull Frame frame) {
         if (currentUser == null || !isAdded()) return;
-        boolean owned = currentUser.getUnlockedFrameIds() != null && currentUser.getUnlockedFrameIds().contains(frame.getId());
-        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceFrame(frame, owned);
+        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceFrame(frame, currentUser);
         bottomSheet.setOnBuyClickListener(new ResourceDetailBottomSheet.OnBuyClickListener() {
             @Override
             public void onBuyFrame(@NonNull Frame f) {
@@ -218,8 +228,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     @Override
     public void onViewStickerDetails(@NonNull Sticker sticker) {
         if (currentUser == null || !isAdded()) return;
-        boolean owned = currentUser.getUnlockedStickerIds() != null && currentUser.getUnlockedStickerIds().contains(sticker.getId());
-        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceSticker(sticker, owned);
+        ResourceDetailBottomSheet bottomSheet = ResourceDetailBottomSheet.newInstanceSticker(sticker, currentUser);
         bottomSheet.setOnBuyClickListener(new ResourceDetailBottomSheet.OnBuyClickListener() {
             @Override
             public void onBuyFrame(@NonNull Frame f) {
@@ -236,10 +245,27 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     @Override
     public void onBuyFrame(@NonNull Frame frame) {
         if (currentUser == null || !isAdded() || getContext() == null) return;
-        if (currentUser.getUnlockedFrameIds() != null && currentUser.getUnlockedFrameIds().contains(frame.getId())) {
+
+        List<String> ownedFrames = currentUser.getUnlockedFrameIds() != null ? currentUser.getUnlockedFrameIds() : new ArrayList<>();
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(frame.getId(), frame.isVIP(), frame.getPriceInCoins(), ownedFrames);
+
+        if (status == ResourceStatusHelper.Status.OWNED) {
             CustomAlertDialog.showWarning(requireContext(), "Đã sở hữu", "Bạn đã sở hữu Frame này.");
             return;
         }
+        if (status == ResourceStatusHelper.Status.FREE) {
+            CustomAlertDialog.showSuccess(requireContext(), "Miễn phí", "Frame này miễn phí, bạn có thể chọn dùng ngay trong Editor!");
+            return;
+        }
+        if (status == ResourceStatusHelper.Status.VIP) {
+            if (currentUser.isVIP()) {
+                CustomAlertDialog.showSuccess(requireContext(), "Đặc quyền VIP", "Bạn đang là thành viên VIP, có thể dùng ngay Frame này trong Editor!");
+            } else {
+                CustomAlertDialog.showWarning(requireContext(), "Cần VIP", "Frame này dành riêng cho thành viên VIP. Vui lòng nâng cấp tài khoản VIP!");
+            }
+            return;
+        }
+
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
         if (uid == null) return;
         progressLoading.setVisibility(View.VISIBLE);
@@ -265,10 +291,27 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
     @Override
     public void onBuySticker(@NonNull Sticker sticker) {
         if (currentUser == null || !isAdded() || getContext() == null) return;
-        if (currentUser.getUnlockedStickerIds() != null && currentUser.getUnlockedStickerIds().contains(sticker.getId())) {
+
+        List<String> ownedStickers = currentUser.getUnlockedStickerIds() != null ? currentUser.getUnlockedStickerIds() : new ArrayList<>();
+        ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(sticker.getId(), sticker.isVIP(), sticker.getPriceInCoins(), ownedStickers);
+
+        if (status == ResourceStatusHelper.Status.OWNED) {
             CustomAlertDialog.showWarning(requireContext(), "Đã sở hữu", "Bạn đã sở hữu Sticker này.");
             return;
         }
+        if (status == ResourceStatusHelper.Status.FREE) {
+            CustomAlertDialog.showSuccess(requireContext(), "Miễn phí", "Sticker này miễn phí, bạn có thể chọn dùng ngay trong Editor!");
+            return;
+        }
+        if (status == ResourceStatusHelper.Status.VIP) {
+            if (currentUser.isVIP()) {
+                CustomAlertDialog.showSuccess(requireContext(), "Đặc quyền VIP", "Bạn đang là thành viên VIP, có thể dùng ngay Sticker này trong Editor!");
+            } else {
+                CustomAlertDialog.showWarning(requireContext(), "Cần VIP", "Sticker này dành riêng cho thành viên VIP. Vui lòng nâng cấp tài khoản VIP!");
+            }
+            return;
+        }
+
         String uid = FirebaseAuthHelper.getInstance().getCurrentUid();
         if (uid == null) return;
         progressLoading.setVisibility(View.VISIBLE);
