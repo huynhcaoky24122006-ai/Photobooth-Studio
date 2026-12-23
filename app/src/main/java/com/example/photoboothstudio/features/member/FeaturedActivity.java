@@ -216,8 +216,10 @@ public class FeaturedActivity extends AppCompatActivity {
             boolean available = publication != null && uid != null;
             holder.reactionSummary.setEnabled(available);
             holder.reactionSummary.setOnClickListener(view -> interactionSheet.openReactions(post));
-            holder.commentSummary.setVisibility(View.GONE);
-            holder.comments.setVisibility(View.GONE);
+            holder.commentSummary.setEnabled(available);
+            holder.commentSummary.setOnClickListener(view -> interactionSheet.openComments(post));
+            holder.comments.setEnabled(available);
+            holder.comments.setOnClickListener(view -> interactionSheet.openComments(post));
             holder.like.setText("♡ Cảm xúc");
             holder.like.setTextColor(getColor(R.color.deep_teal));
             holder.like.setEnabled(false);

@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 final class FeaturedInteractionSheet {
     private final AppCompatActivity activity;
     private BottomSheetDialog dialog;
+    private ListenerRegistration comments;
     private String publication;
 
     FeaturedInteractionSheet(AppCompatActivity activity) {
@@ -47,6 +48,8 @@ final class FeaturedInteractionSheet {
     }
 
     private void clear() {
+        if (comments != null) comments.remove();
+        comments = null;
         dialog = null;
         publication = null;
     }
@@ -156,6 +159,13 @@ final class FeaturedInteractionSheet {
         return content;
     }
 
+    private String relativeTime(Timestamp time) {
+        long minutes = Math.max(0, System.currentTimeMillis() - time.toDate().getTime()) / 60_000;
+        if (minutes == 0) return "Vừa xong";
+        if (minutes < 60) return minutes + " phút trước";
+        return minutes / 60 + " giờ trước";
+    }
+
     void openPicker(DocumentSnapshot post, FeaturedReaction selected, Consumer<FeaturedReaction> action) {
         LinearLayout body = begin(post, "Chọn cảm xúc");
         FeaturedReaction[] reactions = FeaturedReaction.values();
@@ -245,4 +255,82 @@ final class FeaturedInteractionSheet {
         });
     }
 
+    void openComments(DocumentSnapshot post) {
+        LinearLayout body = begin(post, "Bình luận");
+        LinearLayout items = scrollItems(body);
+        status(items, "Đang tải bình luận…");
+        LinearLayout composer = new LinearLayout(activity);
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        composer.setPadding(0, dp(10), 0, 0);
+        EditText input = new EditText(activity);
+        input.setHint("Viết bình luận…");
+        input.setTextSize(15);
+        input.setMaxLines(3);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(300)});
+        input.setBackground(rounded(color(R.color.cream), 22));
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(0, -2, 1);
+        inputParams.setMarginEnd(dp(8));
+        composer.addView(input, inputParams);
+        MaterialButton send = new MaterialButton(activity);
+        send.setAllCaps(false);
+        send.setText("Gửi");
+        send.setCornerRadius(dp(22));
+        send.setBackgroundTintList(ColorStateList.valueOf(color(R.color.deep_teal)));
+        send.setTextColor(color(R.color.white));
+        composer.addView(send, new LinearLayout.LayoutParams(-2, dp(48)));
+        body.addView(composer);
+
+        BottomSheetDialog current = dialog;
+        show();
+        comments = FeaturedService.comments(post).addSnapshotListener((snapshot, error) -> {
+            if (dialog != current || !current.isShowing()) return;
+            items.removeAllViews();
+            if (error != null || snapshot == null || snapshot.isEmpty()) {
+                status(items, error != null || snapshot == null ? "Không thể tải bình luận." : "Chưa có bình luận.");
+                return;
+            }
+            for (DocumentSnapshot comment : snapshot.getDocuments()) {
+                String name = comment.getString("displayName");
+                LinearLayout row = personRow(name);
+                LinearLayout content = personContent(row);
+                LinearLayout bubble = column();
+                bubble.setBackground(rounded(color(R.color.cream), 16));
+                bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
+                bubble.addView(label(name, 14, true));
+                bubble.addView(label(comment.getString("text"), 15, false));
+                content.addView(bubble);
+                Timestamp time = comment.getTimestamp("createdAt");
+                if (time != null) {
+                    TextView timestamp = label(relativeTime(time), 11, false);
+                    timestamp.setTextColor(color(R.color.gray_dark));
+                    timestamp.setPadding(dp(12), dp(3), 0, 0);
+                    content.addView(timestamp);
+                }
+                items.addView(row);
+            }
+            if (snapshot.size() == 50) status(items, "50 bình luận gần nhất");
+        });
+        String[] retry = {null, null};
+        send.setOnClickListener(button -> {
+            String text = input.getText().toString().trim();
+            if (text.isEmpty()) { input.setError("Nhập bình luận"); return; }
+            if (!text.equals(retry[0])) {
+                retry[0] = text;
+                retry[1] = UUID.randomUUID().toString();
+            }
+            send.setEnabled(false);
+            input.setEnabled(false);
+            FeaturedService.addComment(post, retry[1], text).addOnCompleteListener(result -> {
+                if (dialog != current || !current.isShowing()) return;
+                send.setEnabled(true);
+                input.setEnabled(true);
+                if (result.isSuccessful()) {
+                    retry[0] = null;
+                    retry[1] = null;
+                    input.setText("");
+                } else Toast.makeText(activity, FeaturedService.message(result.getException()), Toast.LENGTH_LONG).show();
+            });
+        });
+    }
 }
