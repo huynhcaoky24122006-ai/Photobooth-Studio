@@ -179,6 +179,11 @@ public class EditorActivity extends AppCompatActivity {
         if (adminPreview) {
             RoleManager.requireAdminPreview(this, allowed -> {
                 adminPreviewAuthorized = allowed;
+                if (allowed) {
+                    refreshFilteredLists();
+                    tryApplyPendingInventoryFrame();
+                    tryApplyPendingInventorySticker();
+                }
             });
         }
     }
@@ -688,11 +693,13 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private boolean canUseResource(boolean isVipResource, int priceInCoins, List<String> ownedIds, String resourceId) {
+        if (adminPreview) return adminPreviewAuthorized;
         return ResourceStatusHelper.canUse(resourceId, isVipResource, priceInCoins, ownedIds, currentUser);
     }
 
     private void tryApplyPendingInventoryFrame() {
-        if (pendingFrameId == null || !userLoaded || allFrames.isEmpty()) {
+        if (pendingFrameId == null || !userLoaded || allFrames.isEmpty()
+                || (adminPreview && !adminPreviewAuthorized)) {
             return;
         }
         String targetId = pendingFrameId;
@@ -727,7 +734,8 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void tryApplyPendingInventorySticker() {
-        if (pendingStickerId == null || !userLoaded || allStickers.isEmpty()) {
+        if (pendingStickerId == null || !userLoaded || allStickers.isEmpty()
+                || (adminPreview && !adminPreviewAuthorized)) {
             return;
         }
         String targetId = pendingStickerId;
@@ -753,6 +761,7 @@ public class EditorActivity extends AppCompatActivity {
     }
 
     private void showResourceLocked(boolean isVip, int priceInCoins) {
+        if (adminPreview) return;
         String msg;
         if (isVip && (currentUser == null || !currentUser.isVIP())) {
             msg = "Mục này dành riêng cho thành viên VIP.";
