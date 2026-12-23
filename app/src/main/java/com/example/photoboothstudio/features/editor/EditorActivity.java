@@ -271,7 +271,14 @@ public class EditorActivity extends AppCompatActivity {
         ImageButton btnBack = findViewById(R.id.btnBack);
         MaterialButton btnDone = findViewById(R.id.btnDone);
         btnBack.setOnClickListener(v -> finish());
-        btnDone.setOnClickListener(v -> exportImage());
+        if (adminPreview) {
+            TextView title = findViewById(R.id.editorTitle);
+            title.setText("Xem thử ảnh");
+            findViewById(R.id.adminEditorPreviewNotice).setVisibility(View.VISIBLE);
+            if (chipFilterOwned != null) chipFilterOwned.setVisibility(View.GONE);
+            btnDone.setText("Chụp lại");
+            btnDone.setOnClickListener(v -> finish());
+        } else btnDone.setOnClickListener(v -> exportImage());
     }
 
     private void setupTabs() {
