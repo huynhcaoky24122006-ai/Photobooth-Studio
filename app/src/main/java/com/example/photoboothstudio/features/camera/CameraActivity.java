@@ -1184,7 +1184,8 @@ public class CameraActivity extends AppCompatActivity {
                     collage = CameraUtils.composeCollage(shots, layout);
                     path = CameraUtils.saveBitmapToCachePng(
                             getApplicationContext(), collage,
-                            "capture_" + System.currentTimeMillis());
+                            (adminPreview ? CameraUtils.ADMIN_PREVIEW_PREFIX : "capture_")
+                                    + System.currentTimeMillis());
                 } catch (Exception | OutOfMemoryError e) {
                     Log.e(TAG, "Collage failed", e);
                 } finally {
@@ -1212,6 +1213,7 @@ public class CameraActivity extends AppCompatActivity {
             }
         }
         if (destroyed || isFinishing()) {
+            if (adminPreview) CameraUtils.deleteAdminPreviewPhoto(this, path);
             return;
         }
         activeShotIndex = 0;
@@ -1221,6 +1223,7 @@ public class CameraActivity extends AppCompatActivity {
             bindCameraUseCases();
         }
         if (session != captureSessionId || (adminPreview && !adminPreviewAuthorized)) {
+            if (adminPreview) CameraUtils.deleteAdminPreviewPhoto(this, path);
             return; // cancelled (e.g. app went to background) while composing
         }
         if (path == null) {

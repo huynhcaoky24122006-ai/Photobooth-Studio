@@ -39,6 +39,17 @@ public final class CameraUtils {
 
     private static final String TAG = "CameraUtils";
     private static final String CACHE_FOLDER = "photobooth";
+    public static final String ADMIN_PREVIEW_PREFIX = "admin_preview_";
+
+    public static void deleteAdminPreviewPhoto(Context context, String path) {
+        if (path == null) return;
+        File file = new File(path);
+        File directory = new File(context.getCacheDir(), CACHE_FOLDER);
+        if (directory.equals(file.getParentFile()) && file.getName().startsWith(ADMIN_PREVIEW_PREFIX)
+                && file.getName().endsWith(".png") && file.exists() && !file.delete()) {
+            Log.w(TAG, "Could not remove temporary Admin preview");
+        }
+    }
     private static final int MAX_DECODE_SIZE = 2048;
 
     private CameraUtils() {

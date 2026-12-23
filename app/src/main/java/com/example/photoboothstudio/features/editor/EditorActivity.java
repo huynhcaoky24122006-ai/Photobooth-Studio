@@ -974,4 +974,11 @@ public class EditorActivity extends AppCompatActivity {
             }
         });
     }
+
+    @Override protected void onDestroy() {
+        if (adminPreview && isFinishing()) {
+            CameraUtils.deleteAdminPreviewPhoto(this, sourceImagePath);
+        }
+        super.onDestroy();
+    }
 }
