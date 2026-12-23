@@ -67,7 +67,7 @@ public class ResourceMgmtActivity extends AdminActivity {
         rgTier.check(rbFree.getId());
         addBlock(details, rgTier, 8);
 
-        price = field(details, "Giá Xu", "Nhập số Xu (chỉ cho Trả phí)");
+        price = field(details, "Giá Xu", "10 Xu mặc định cho tài nguyên trả phí");
         price.setInputType(InputType.TYPE_CLASS_NUMBER);
         price.setText("0");
         price.setEnabled(false);
@@ -78,8 +78,8 @@ public class ResourceMgmtActivity extends AdminActivity {
                 price.setEnabled(false);
             } else if (checkedId == rbPaid.getId()) {
                 price.setEnabled(true);
-                if ("0".equals(price.getText().toString().trim())) {
-                    price.setText("");
+                if ("0".equals(price.getText().toString().trim()) || price.getText().toString().trim().isEmpty()) {
+                    price.setText("10");
                 }
             } else if (checkedId == rbVip.getId()) {
                 price.setText("0");

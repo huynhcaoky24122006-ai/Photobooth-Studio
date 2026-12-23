@@ -90,7 +90,7 @@ async function purchaseItem(request, collectionName, unlockedField, notFoundMess
 
     const itemIsVip = item.vip === true;
     const userIsVip = user.vip === true;
-    const price = item.priceInCoins || 0;
+    let price = item.priceInCoins || 0;
 
     // Quy tắc Cách A: Item VIP mở trực tiếp theo gói VIP, không cần mua bằng Xu
     if (itemIsVip) {
@@ -99,6 +99,11 @@ async function purchaseItem(request, collectionName, unlockedField, notFoundMess
       } else {
         throw new HttpsError("already-exists", "Bạn đã có gói VIP nên có thể dùng ngay vật phẩm này mà không cần mua.");
       }
+    }
+
+    // Đảm bảo giá bán cho vật phẩm trả phí là 10 Xu (nếu trên Firestore vẫn còn lưu giá cũ 100 Xu)
+    if (price > 10) {
+      price = 10;
     }
 
     // Chặn mua item miễn phí
