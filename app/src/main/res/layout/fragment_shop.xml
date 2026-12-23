@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shop: title + coin balance, category filters, 2-column resource grid. -->
+<!-- Shop: title + coin balance, category & tier filters, 2-column resource grid. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/main"
@@ -63,6 +63,7 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Hàng lọc 1: Loại tài nguyên (Tất cả / Khung ảnh / Sticker) -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -73,7 +74,7 @@
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
-            android:id="@+id/chipGroupFilters"
+            android:id="@+id/chipGroupTypeFilters"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:chipSpacingHorizontal="8dp"
@@ -81,30 +82,93 @@
             app:singleLine="true"
             app:singleSelection="true">
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chipAll"
-            style="@style/DS.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:checked="true"
-            android:text="Tất cả" />
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAll"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:checked="true"
+                android:text="Tất cả" />
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chipFrames"
-            style="@style/DS.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="Khung ảnh" />
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipFrames"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Khung ảnh" />
 
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chipStickers"
-            style="@style/DS.Chip.Filter"
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipStickers"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Sticker" />
+
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <!-- Hàng lọc 2: Phân hạng (Tất cả / Miễn phí / Trả phí / VIP / Đã sở hữu) -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/ds_screen_margin"
+        android:paddingEnd="@dimen/ds_screen_margin"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupTierFilters"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:checkable="true"
-            android:text="Sticker" />
+            app:chipSpacingHorizontal="6dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTierAll"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:checked="true"
+                android:text="Tất cả phân hạng" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTierFree"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Miễn phí" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTierPaid"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Trả phí (Xu)" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTierVip"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Độc quyền VIP" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTierOwned"
+                style="@style/DS.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checkable="true"
+                android:text="Đã sở hữu" />
 
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
