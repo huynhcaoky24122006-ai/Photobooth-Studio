@@ -126,6 +126,10 @@ service cloud.firestore {
           allow get: if isOwner(memberId) && activePublication();
           allow list, write: if false;
         }
+        match /comments/{commentId} {
+          allow read: if signedIn() && activePublication();
+          allow write: if false;
+        }
       }
     }
 

@@ -139,6 +139,18 @@ public final class FeaturedService {
                 });
     }
 
+    public static Query comments(DocumentSnapshot post) {
+        return interactions(post).collection("comments")
+                .orderBy("createdAt", Query.Direction.DESCENDING).limit(50);
+    }
+
+    public static Task<Void> addComment(DocumentSnapshot post, String commentId, String text) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("commentId", commentId);
+        input.put("text", text);
+        return call("addFeaturedComment", input);
+    }
+
     public static String message(Exception error) {
         android.util.Log.w("FeaturedService", "Featured operation failed", error);
         if (error instanceof FirebaseFunctionsException) {

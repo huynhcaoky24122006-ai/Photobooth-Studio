@@ -119,6 +119,34 @@ exports.getFeaturedReactions = onCall({region}, async (request) => {
   });
 });
 
+exports.addFeaturedComment = onCall({region}, async (request) => {
+  const uid = caller(request);
+  const {post, publication, interactions} = interactionTarget(request);
+  const commentId = documentId(request.data?.commentId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(commentId)) {
+    throw new HttpsError("invalid-argument", "Mã bình luận không hợp lệ.");
+  }
+  const raw = request.data?.text;
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text || text.length > 300) {
+    throw new HttpsError("invalid-argument", "Bình luận cần từ 1 đến 300 ký tự.");
+  }
+  const comment = interactions.collection("comments").doc(uid + "_" + commentId);
+  await db.runTransaction(async (tx) => {
+    const [profile, published, existing] = await tx.getAll(db.doc("users/" + uid), post, comment);
+    requireRole(profile, "MEMBER");
+    requireActivePublication(published, publication);
+    if (existing.exists) return;
+    tx.set(comment, {
+      displayName: profile.get("name") || "Thành viên",
+      text,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(post, {commentCount: FieldValue.increment(1)});
+  });
+  return {success: true};
+});
+
 exports.adminInviteFeatured = onCall({region}, async (request) => {
   const adminUid = caller(request);
   const uid = documentId(request.data?.targetUid);
