@@ -1,5 +1,7 @@
 package com.example.photoboothstudio.features.shop;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -66,7 +68,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
 
     public void setCurrentUser(@Nullable User user) {
         this.currentUser = user;
-        notifyDataSetChanged();
+        applyFilter();
     }
 
     public void setDetailsListener(DetailsListener detailsListener) {
@@ -121,18 +123,25 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
 
     private boolean matchesTier(String resourceId, boolean isVip, int price, List<String> ownedIds) {
         ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(resourceId, isVip, price, ownedIds);
+        boolean isUserVip = currentUser != null && currentUser.isVIP();
+
+        // Kiểm tra xem vật phẩm đã được sở hữu / mở khóa hoàn toàn cho user này chưa
+        boolean isOwnedOrUnlocked = ResourceStatusHelper.canUse(resourceId, isVip, price, ownedIds, currentUser);
+
         switch (currentTierFilter) {
             case FREE:
                 return status == ResourceStatusHelper.Status.FREE;
             case PAID:
                 return status == ResourceStatusHelper.Status.NOT_PURCHASED;
             case VIP:
-                return status == ResourceStatusHelper.Status.VIP;
+                return status == ResourceStatusHelper.Status.VIP && !isUserVip;
             case OWNED:
-                return status == ResourceStatusHelper.Status.OWNED;
+                return isOwnedOrUnlocked;
             case ALL:
             default:
-                return true;
+                // Cửa Hàng hiển thị danh sách các vật phẩm CHƯA SỞ HỮU để người dùng mua/mở khóa.
+                // Sau khi mua/sở hữu xong, vật phẩm sẽ tự động xóa/ẩn khỏi Cửa Hàng và chuyển vào Kho Đồ!
+                return !isOwnedOrUnlocked;
         }
     }
 
@@ -167,7 +176,6 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
             ResourceStatusHelper.Status status = ResourceStatusHelper.getStatus(
                     frame.getId(), frame.isVIP(), frame.getPriceInCoins(), unlockedFrames);
 
-            // Text giá hiển thị
             String priceLabel = ResourceStatusHelper.getPriceLabel(frame.isVIP(), frame.getPriceInCoins());
             holder.tvPrice.setText(priceLabel);
             if (frame.isVIP() || frame.getPriceInCoins() <= 0) {
@@ -182,12 +190,10 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                     .error(R.drawable.ic_frame_none)
                     .into(holder.ivResource);
 
-            // Badge VIP vs Badge Trạng thái
             holder.tvVipBadge.setVisibility(frame.isVIP() ? View.VISIBLE : View.GONE);
             holder.tvOwnedBadge.setVisibility(View.VISIBLE);
             holder.tvOwnedBadge.setText(status.getLabel());
 
-            // Thiết lập nút CTA & style
             String ctaText = ResourceStatusHelper.getCtaText(status, isUserVip);
             holder.btnBuy.setText(ctaText);
             holder.btnBuy.setEnabled(true);
@@ -265,7 +271,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
     }
 
     private static void styleBuyButton(@NonNull ViewHolder holder, @NonNull ResourceStatusHelper.Status status, boolean isUserVip) {
-        android.content.Context c = holder.itemView.getContext();
+        Context c = holder.itemView.getContext();
         int bgColor;
         int textColor;
 
@@ -291,7 +297,7 @@ public class ShopAdapter extends RecyclerView.Adapter<ShopAdapter.ViewHolder> {
                 break;
         }
 
-        holder.btnBuy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+        holder.btnBuy.setBackgroundTintList(ColorStateList.valueOf(
                 ContextCompat.getColor(c, bgColor)));
         holder.btnBuy.setTextColor(ContextCompat.getColor(c, textColor));
     }

@@ -95,6 +95,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                     adapter.setOwned(
                             user.getUnlockedFrameIds() == null ? new ArrayList<>() : user.getUnlockedFrameIds(),
                             user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
+                    checkEmptyShop();
                 }
             }
 
@@ -123,6 +124,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                 } else if (checkedId == R.id.chipStickers) {
                     adapter.setTypeFilter(ShopAdapter.TypeFilter.STICKERS);
                 }
+                checkEmptyShop();
             });
         }
 
@@ -141,7 +143,17 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                 } else if (checkedId == R.id.chipTierOwned) {
                     adapter.setTierFilter(ShopAdapter.TierFilter.OWNED);
                 }
+                checkEmptyShop();
             });
+        }
+    }
+
+    private void checkEmptyShop() {
+        if (adapter != null && adapter.getItemCount() == 0) {
+            tvMessage.setText("Không có vật phẩm nào trong mục này hoặc tất cả đã được mở khóa!");
+            tvMessage.setVisibility(View.VISIBLE);
+        } else {
+            tvMessage.setVisibility(View.GONE);
         }
     }
 
@@ -181,7 +193,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                                 user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
                         adapter.setResources(frames, stickers);
                         rvShop.setVisibility(View.VISIBLE);
-                        tvMessage.setVisibility(View.GONE);
+                        checkEmptyShop();
                     }
 
                     @Override
@@ -275,7 +287,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                 if (!isAdded()) return;
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(requireContext(), "Mua thành công", "Frame đã được mở khóa.");
+                CustomAlertDialog.showSuccess(requireContext(), "Mua thành công", "Frame đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
 
@@ -321,7 +333,7 @@ public class ShopFragment extends Fragment implements ShopAdapter.PurchaseListen
                 if (!isAdded()) return;
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(requireContext(), "Mua thành công", "Sticker đã được mở khóa.");
+                CustomAlertDialog.showSuccess(requireContext(), "Mua thành công", "Sticker đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
 

@@ -115,6 +115,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                     adapter.setOwned(
                             user.getUnlockedFrameIds() == null ? new ArrayList<>() : user.getUnlockedFrameIds(),
                             user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
+                    checkEmptyShop();
                 }
             }
 
@@ -172,11 +173,20 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
         Chip chipFrames = findViewById(R.id.chipFrames);
         Chip chipStickers = findViewById(R.id.chipStickers);
 
-        if (chipAll != null) chipAll.setOnClickListener(v -> adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL));
-        if (chipFrames != null) chipFrames.setOnClickListener(v -> adapter.setTypeFilter(ShopAdapter.TypeFilter.FRAMES));
-        if (chipStickers != null) chipStickers.setOnClickListener(v -> adapter.setTypeFilter(ShopAdapter.TypeFilter.STICKERS));
+        if (chipAll != null) chipAll.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL); checkEmptyShop(); });
+        if (chipFrames != null) chipFrames.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.FRAMES); checkEmptyShop(); });
+        if (chipStickers != null) chipStickers.setOnClickListener(v -> { adapter.setTypeFilter(ShopAdapter.TypeFilter.STICKERS); checkEmptyShop(); });
         if (chipAll != null) chipAll.setChecked(true);
         adapter.setTypeFilter(ShopAdapter.TypeFilter.ALL);
+    }
+
+    private void checkEmptyShop() {
+        if (adapter != null && adapter.getItemCount() == 0) {
+            tvMessage.setText("Không có vật phẩm nào trong mục này hoặc tất cả đã được mở khóa!");
+            tvMessage.setVisibility(View.VISIBLE);
+        } else {
+            tvMessage.setVisibility(View.GONE);
+        }
     }
 
     private void loadShop() {
@@ -210,7 +220,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
                                 user.getUnlockedStickerIds() == null ? new ArrayList<>() : user.getUnlockedStickerIds());
                         adapter.setResources(frames, stickers);
                         rvShop.setVisibility(View.VISIBLE);
-                        tvMessage.setVisibility(View.GONE);
+                        checkEmptyShop();
                     }
                     @Override public void onPersistenceError(String message) {}
                     @Override public void onError(@NonNull String message) { showMessage(message); }
@@ -253,7 +263,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
             @Override public void onSuccess(Integer newBalance) {
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Frame đã được mở khóa.");
+                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Frame đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
             @Override public void onError(@NonNull String message) {
@@ -292,7 +302,7 @@ public class FrameShopActivity extends AppCompatActivity implements ShopAdapter.
             @Override public void onSuccess(Integer newBalance) {
                 progressLoading.setVisibility(View.GONE);
                 tvCoins.setText(newBalance + " Xu");
-                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Sticker đã được mở khóa.");
+                CustomAlertDialog.showSuccess(FrameShopActivity.this, "Mua thành công", "Sticker đã được mở khóa và chuyển vào Kho Đồ của bạn.");
                 refreshAfterPurchase();
             }
             @Override public void onError(@NonNull String message) {
