@@ -1014,11 +1014,12 @@ public class CameraActivity extends AppCompatActivity {
                     @Override
                     public void onFinishCountdown() {
                         showCountdownValue("Chụp!");
+                        float previewLuminance = samplePreviewLuminance();
                         playCaptureFlash();
                         if (SharedPrefManager.getInstance(CameraActivity.this).isHapticFeedbackEnabled()) {
                             previewView.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                         }
-                        captureOneShot();
+                        captureOneShot(previewLuminance);
                     }
                 });
         countdownTimer.start();
@@ -1050,7 +1051,21 @@ public class CameraActivity extends AppCompatActivity {
         flashView.animate().alpha(0f).setDuration(320).start();
     }
 
-    private void captureOneShot() {
+    private float samplePreviewLuminance() {
+        Bitmap frame = null;
+        try {
+            if (previewView.getPreviewStreamState().getValue() != PreviewView.StreamState.STREAMING) return -1f;
+            frame = previewView.getBitmap();
+            return CaptureBrightness.averageLuminance(frame);
+        } catch (RuntimeException | OutOfMemoryError error) {
+            Log.w(TAG, "Could not sample the camera preview", error);
+            return -1f;
+        } finally {
+            if (frame != null) frame.recycle();
+        }
+    }
+
+    private void captureOneShot(float previewLuminance) {
         if (!capturing || imageCapture == null) {
             return;
         }
@@ -1087,6 +1102,7 @@ public class CameraActivity extends AppCompatActivity {
                             shot = CameraUtils.processCapturedJpeg(
                                     bytes, cropRect, rotationDegrees,
                                     cellSize, cellSize, isFront, isMirror);
+                            shot = CaptureBrightness.match(shot, previewLuminance);
                         } catch (Exception | OutOfMemoryError e) {
                             Log.e(TAG, "Decoding captured photo failed", e);
                         }
