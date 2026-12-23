@@ -119,6 +119,43 @@ final class FeaturedInteractionSheet {
         }
     }
 
+    private LinearLayout scrollItems(LinearLayout body) {
+        ScrollView scroll = new ScrollView(activity);
+        LinearLayout items = column();
+        scroll.addView(items);
+        int height = Math.min(dp(350), activity.getResources().getDisplayMetrics().heightPixels / 3);
+        body.addView(scroll, new LinearLayout.LayoutParams(-1, height));
+        return items;
+    }
+
+    private void status(LinearLayout items, String message) {
+        TextView text = label(message, 14, false);
+        text.setTextColor(color(R.color.gray_dark));
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(dp(8), dp(24), dp(8), dp(24));
+        items.addView(text, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private LinearLayout personRow(String name) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(8));
+        String safeName = name == null || name.trim().isEmpty() ? "Thành viên" : name.trim();
+        TextView avatar = label(safeName.substring(0, safeName.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT), 16, true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(rounded(color(R.color.avatar_bg), 24));
+        row.addView(avatar, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        return row;
+    }
+
+    private LinearLayout personContent(LinearLayout row) {
+        LinearLayout content = column();
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMarginStart(dp(12));
+        row.addView(content, params);
+        return content;
+    }
+
     void openPicker(DocumentSnapshot post, FeaturedReaction selected, Consumer<FeaturedReaction> action) {
         LinearLayout body = begin(post, "Chọn cảm xúc");
         FeaturedReaction[] reactions = FeaturedReaction.values();
@@ -156,6 +193,56 @@ final class FeaturedInteractionSheet {
             body.addView(remove, new LinearLayout.LayoutParams(-1, -2));
         }
         show();
+    }
+
+    void openReactions(DocumentSnapshot post) {
+        LinearLayout body = begin(post, "Lượt tương tác");
+        LinearLayout items = scrollItems(body);
+        BottomSheetDialog current = dialog;
+        status(items, "Đang tải tương tác…");
+        show();
+        loadReactions(post, 0, items, current);
+    }
+
+    private void loadReactions(DocumentSnapshot post, int page, LinearLayout items, BottomSheetDialog current) {
+        FeaturedService.reactions(post, page).addOnCompleteListener(result -> {
+            if (dialog != current || !current.isShowing()) return;
+            if (page == 0) items.removeAllViews();
+            if (!result.isSuccessful() || result.getResult() == null) {
+                status(items, "Không thể tải tương tác.");
+                return;
+            }
+            Object data = result.getResult().get("reactions");
+            if (!(data instanceof List) || ((List<?>) data).isEmpty()) {
+                if (page == 0) status(items, "Chưa có lượt tương tác.");
+                return;
+            }
+            for (Object item : (List<?>) data) {
+                if (!(item instanceof Map)) continue;
+                Map<?, ?> entry = (Map<?, ?>) item;
+                String name = entry.get("displayName") instanceof String ? (String) entry.get("displayName") : "Thành viên";
+                FeaturedReaction reaction = FeaturedReaction.from((String) entry.get("reaction"));
+                if (reaction == null) continue;
+                LinearLayout row = personRow(name);
+                LinearLayout content = personContent(row);
+                content.addView(label(name, 16, true));
+                content.addView(label(reaction.label, 12, false));
+                TextView icon = label(reaction.icon, 28, false);
+                icon.setGravity(Gravity.CENTER);
+                row.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                items.addView(row);
+            }
+            if (Boolean.TRUE.equals(result.getResult().get("hasMore"))) {
+                MaterialButton more = new MaterialButton(activity);
+                more.setText("Xem thêm");
+                more.setAllCaps(false);
+                more.setOnClickListener(v -> {
+                    items.removeView(more);
+                    loadReactions(post, page + 1, items, current);
+                });
+                items.addView(more);
+            }
+        });
     }
 
 }

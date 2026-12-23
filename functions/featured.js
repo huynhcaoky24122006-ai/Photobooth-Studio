@@ -97,6 +97,28 @@ exports.setFeaturedLike = onCall({region}, async (request) => {
   return {success: true};
 });
 
+exports.getFeaturedReactions = onCall({region}, async (request) => {
+  const uid = caller(request);
+  const {post, publication, interactions} = interactionTarget(request);
+  const page = request.data?.page ?? 0;
+  if (!Number.isSafeInteger(page) || page < 0 || page > 1000) {
+    throw new HttpsError("invalid-argument", "Trang tương tác không hợp lệ.");
+  }
+  return db.runTransaction(async (tx) => {
+    const [profile, published] = await tx.getAll(db.doc("users/" + uid), post);
+    requireRole(profile, "MEMBER");
+    requireActivePublication(published, publication);
+    const likes = await tx.get(interactions.collection("likes")
+        .orderBy("createdAt", "desc").offset(page * 50).limit(51));
+    const reactions = await Promise.all(likes.docs.slice(0, 50).map(async (like) => {
+      let displayName = like.get("displayName");
+      if (!displayName) displayName = (await tx.get(db.doc("users/" + like.id))).get("name");
+      return {displayName: displayName || "Thành viên", reaction: reactionOf(like)};
+    }));
+    return {reactions, hasMore: likes.size > 50};
+  });
+});
+
 exports.adminInviteFeatured = onCall({region}, async (request) => {
   const adminUid = caller(request);
   const uid = documentId(request.data?.targetUid);

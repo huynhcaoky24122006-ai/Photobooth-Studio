@@ -128,6 +128,17 @@ public final class FeaturedService {
         return call("setFeaturedLike", input);
     }
 
+    public static Task<Map<String, Object>> reactions(DocumentSnapshot post, int page) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("page", page);
+        return FirebaseFunctions.getInstance("us-central1").getHttpsCallable("getFeaturedReactions")
+                .call(input).onSuccessTask(result -> {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> payload = (Map<String, Object>) result.getData();
+                    return Tasks.forResult(payload);
+                });
+    }
+
     public static String message(Exception error) {
         android.util.Log.w("FeaturedService", "Featured operation failed", error);
         if (error instanceof FirebaseFunctionsException) {

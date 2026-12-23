@@ -214,7 +214,8 @@ public class FeaturedActivity extends AppCompatActivity {
             holder.reactionSummary.setContentDescription(count(post, "likeCount") + " lượt tương tác, xem danh sách");
             holder.commentSummary.setText(count(post, "commentCount") + " bình luận");
             boolean available = publication != null && uid != null;
-            holder.reactionSummary.setEnabled(false);
+            holder.reactionSummary.setEnabled(available);
+            holder.reactionSummary.setOnClickListener(view -> interactionSheet.openReactions(post));
             holder.commentSummary.setVisibility(View.GONE);
             holder.comments.setVisibility(View.GONE);
             holder.like.setText("♡ Cảm xúc");
