@@ -25,17 +25,22 @@ import com.example.photoboothstudio.data.remote.FeaturedService;
 import com.example.photoboothstudio.data.remote.FirebaseStorageHelper;
 import com.example.photoboothstudio.data.repository.AuthRepository;
 import com.example.photoboothstudio.data.repository.PhotoRepository;
+import com.example.photoboothstudio.data.repository.ResourceRepository;
 import com.example.photoboothstudio.dialogs.CustomAlertDialog;
 import com.example.photoboothstudio.features.auth.WelcomeActivity;
 import com.example.photoboothstudio.features.rewards.DailyCheckinActivity;
 import com.example.photoboothstudio.features.settings.SettingsActivity;
+import com.example.photoboothstudio.models.Frame;
 import com.example.photoboothstudio.models.Photo;
+import com.example.photoboothstudio.models.Sticker;
 import com.example.photoboothstudio.models.User;
+import com.example.photoboothstudio.utils.ResourceStatusHelper;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -48,6 +53,7 @@ public class ProfileFragment extends Fragment {
 
     private AuthRepository authRepository;
     private PhotoRepository photoRepository;
+    private ResourceRepository resourceRepository;
     private SharedPrefManager prefs;
     private ListenerRegistration userRealtimeListener;
     private ListenerRegistration featuredInviteListener, featuredCoverListener;
@@ -70,6 +76,7 @@ public class ProfileFragment extends Fragment {
 
         authRepository = AuthRepository.getInstance(requireContext());
         photoRepository = PhotoRepository.getInstance(requireContext());
+        resourceRepository = ResourceRepository.getInstance(requireContext());
         prefs = SharedPrefManager.getInstance(requireContext());
 
         initViews(view);
@@ -276,12 +283,67 @@ public class ProfileFragment extends Fragment {
 
         tvCoinBalance.setText(NumberFormat.getNumberInstance(Locale.US).format(user.getCoins()));
 
-        if (tvStatFrames != null) {
-            tvStatFrames.setText(String.valueOf(user.getUnlockedFrameIds() != null ? user.getUnlockedFrameIds().size() : 0));
+        loadResourceStats(user);
+    }
+
+    private void loadResourceStats(@NonNull User user) {
+        List<String> unlockedFrames = user.getUnlockedFrameIds() != null ? user.getUnlockedFrameIds() : new ArrayList<>();
+        List<String> unlockedStickers = user.getUnlockedStickerIds() != null ? user.getUnlockedStickerIds() : new ArrayList<>();
+
+        resourceRepository.getFrames(new ResourceRepository.ResourceCallback<List<Frame>>() {
+            @Override
+            public void onCacheLoaded(List<Frame> frames) {
+                updateFrameCount(frames, unlockedFrames, user);
+            }
+
+            @Override
+            public void onRemoteUpdated(List<Frame> frames) {
+                updateFrameCount(frames, unlockedFrames, user);
+            }
+
+            @Override public void onRefreshError(String message) {}
+            @Override public void onPersistenceError(String message) {}
+            @Override public void onError(@NonNull String message) {}
+        });
+
+        resourceRepository.getStickers(new ResourceRepository.ResourceCallback<List<Sticker>>() {
+            @Override
+            public void onCacheLoaded(List<Sticker> stickers) {
+                updateStickerCount(stickers, unlockedStickers, user);
+            }
+
+            @Override
+            public void onRemoteUpdated(List<Sticker> stickers) {
+                updateStickerCount(stickers, unlockedStickers, user);
+            }
+
+            @Override public void onRefreshError(String message) {}
+            @Override public void onPersistenceError(String message) {}
+            @Override public void onError(@NonNull String message) {}
+        });
+    }
+
+    private void updateFrameCount(List<Frame> allFrames, List<String> unlockedIds, User user) {
+        if (!isAdded() || tvStatFrames == null || allFrames == null) return;
+        int count = 0;
+        for (Frame f : allFrames) {
+            if ("frame_none".equals(f.getId())) continue;
+            if (ResourceStatusHelper.canUse(f.getId(), f.isVIP(), f.getPriceInCoins(), unlockedIds, user)) {
+                count++;
+            }
         }
-        if (tvStatStickers != null) {
-            tvStatStickers.setText(String.valueOf(user.getUnlockedStickerIds() != null ? user.getUnlockedStickerIds().size() : 0));
+        tvStatFrames.setText(String.valueOf(count));
+    }
+
+    private void updateStickerCount(List<Sticker> allStickers, List<String> unlockedIds, User user) {
+        if (!isAdded() || tvStatStickers == null || allStickers == null) return;
+        int count = 0;
+        for (Sticker s : allStickers) {
+            if (ResourceStatusHelper.canUse(s.getId(), s.isVIP(), s.getPriceInCoins(), unlockedIds, user)) {
+                count++;
+            }
         }
+        tvStatStickers.setText(String.valueOf(count));
     }
 
     private void showLogoutConfirmationDialog() {
