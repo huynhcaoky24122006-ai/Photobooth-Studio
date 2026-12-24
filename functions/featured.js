@@ -11,6 +11,11 @@ const invitations = db.collection("featured_invitations");
 const posts = db.collection("featured_photos");
 const maxPhotoBytes = 15 * 1024 * 1024;
 const featuredDurationMs = 24 * 60 * 60 * 1000;
+const reactionTypes = ["LIKE", "LOVE", "CARE", "HAHA", "WOW", "SAD", "ANGRY"];
+
+function reactionOf(snapshot) {
+  return snapshot.exists ? snapshot.get("reaction") || "LOVE" : null;
+}
 
 function isExpired(post, cutoff) {
   const publishedAt = post.get("publishedAt");
@@ -41,6 +46,106 @@ function requireState(invitation, state) {
     throw new HttpsError("failed-precondition", "Lời mời đã thay đổi. Vui lòng tải lại.");
   }
 }
+
+function interactionTarget(request) {
+  const uid = documentId(request.data?.targetUid);
+  const publication = documentId(request.data?.publication);
+  const post = posts.doc(uid);
+  return {post, publication, interactions: post.collection("publications").doc(publication)};
+}
+
+function requireActivePublication(post, publication) {
+  if (!post.exists || post.get("imageName") !== publication ||
+      !(post.get("publishedAt") instanceof Timestamp) ||
+      isExpired(post, Timestamp.fromMillis(Date.now() - featuredDurationMs))) {
+    throw new HttpsError("failed-precondition", "Ảnh nổi bật đã hết hạn hoặc đã được gỡ.");
+  }
+}
+
+exports.setFeaturedLike = onCall({region}, async (request) => {
+  const uid = caller(request);
+  const {post, publication, interactions} = interactionTarget(request);
+  const requested = request.data?.reaction;
+  const next = requested === undefined && typeof request.data?.liked === "boolean"
+    ? request.data.liked ? "LOVE" : null : requested;
+  if (next !== null && !reactionTypes.includes(next)) {
+    throw new HttpsError("invalid-argument", "Cảm xúc không hợp lệ.");
+  }
+  const like = interactions.collection("likes").doc(uid);
+  await db.runTransaction(async (tx) => {
+    const [profile, published, existing] = await tx.getAll(db.doc("users/" + uid), post, like);
+    requireRole(profile, "MEMBER");
+    requireActivePublication(published, publication);
+    const previous = reactionOf(existing);
+    if (previous === next) return;
+    const counts = published.get("reactionCounts") || {LOVE: published.get("likeCount") || 0};
+    if (previous) counts[previous] = Math.max(0, (counts[previous] || 0) - 1);
+    if (next) {
+      counts[next] = (counts[next] || 0) + 1;
+      tx.set(like, {
+        reaction: next,
+        displayName: profile.get("name") || "Thành viên",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    else tx.delete(like);
+    tx.update(post, {
+      reactionCounts: counts,
+      likeCount: Object.values(counts).reduce((total, count) => total + count, 0),
+    });
+  });
+  return {success: true};
+});
+
+exports.getFeaturedReactions = onCall({region}, async (request) => {
+  const uid = caller(request);
+  const {post, publication, interactions} = interactionTarget(request);
+  const page = request.data?.page ?? 0;
+  if (!Number.isSafeInteger(page) || page < 0 || page > 1000) {
+    throw new HttpsError("invalid-argument", "Trang tương tác không hợp lệ.");
+  }
+  return db.runTransaction(async (tx) => {
+    const [profile, published] = await tx.getAll(db.doc("users/" + uid), post);
+    requireRole(profile, "MEMBER");
+    requireActivePublication(published, publication);
+    const likes = await tx.get(interactions.collection("likes")
+        .orderBy("createdAt", "desc").offset(page * 50).limit(51));
+    const reactions = await Promise.all(likes.docs.slice(0, 50).map(async (like) => {
+      let displayName = like.get("displayName");
+      if (!displayName) displayName = (await tx.get(db.doc("users/" + like.id))).get("name");
+      return {displayName: displayName || "Thành viên", reaction: reactionOf(like)};
+    }));
+    return {reactions, hasMore: likes.size > 50};
+  });
+});
+
+exports.addFeaturedComment = onCall({region}, async (request) => {
+  const uid = caller(request);
+  const {post, publication, interactions} = interactionTarget(request);
+  const commentId = documentId(request.data?.commentId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(commentId)) {
+    throw new HttpsError("invalid-argument", "Mã bình luận không hợp lệ.");
+  }
+  const raw = request.data?.text;
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text || text.length > 300) {
+    throw new HttpsError("invalid-argument", "Bình luận cần từ 1 đến 300 ký tự.");
+  }
+  const comment = interactions.collection("comments").doc(uid + "_" + commentId);
+  await db.runTransaction(async (tx) => {
+    const [profile, published, existing] = await tx.getAll(db.doc("users/" + uid), post, comment);
+    requireRole(profile, "MEMBER");
+    requireActivePublication(published, publication);
+    if (existing.exists) return;
+    tx.set(comment, {
+      displayName: profile.get("name") || "Thành viên",
+      text,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(post, {commentCount: FieldValue.increment(1)});
+  });
+  return {success: true};
+});
 
 exports.adminInviteFeatured = onCall({region}, async (request) => {
   const adminUid = caller(request);
@@ -129,6 +234,7 @@ exports.publishFeaturedPhoto = onCall({region, memory: "256MiB"}, async (request
       tx.set(postRef, {
         displayName: latestProfile.get("name") || "Thành viên",
         photoId, imageName, storagePath, publishedAt: FieldValue.serverTimestamp(),
+        likeCount: 0, commentCount: 0, reactionCounts: {},
       });
       tx.update(inviteRef, {status: "PUBLISHED"});
     });
@@ -193,6 +299,16 @@ exports.adminRemoveFeatured = onCall({region, invoker: "public"}, async (request
 exports.removeFeaturedWhenPhotoDeleted = onDocumentDeleted({region, document: "photos/{photoId}"}, async (event) => {
   const uid = event.data?.get("ownerId");
   if (uid) await removePost(uid, {photoId: event.params.photoId});
+});
+
+// Publication IDs are unique, so deleting old interactions cannot remove a repost's data.
+exports.cleanupFeaturedInteractions = onDocumentDeleted({
+  region, document: "featured_photos/{uid}", retry: true,
+}, async (event) => {
+  const imageName = event.data?.get("imageName");
+  if (typeof imageName !== "string" || !imageName) return;
+  const interactions = posts.doc(event.params.uid).collection("publications").doc(imageName);
+  await db.recursiveDelete(interactions);
 });
 
 exports.cleanupExpiredFeaturedPhotos = onSchedule({region, schedule: "* * * * *"}, async () => {

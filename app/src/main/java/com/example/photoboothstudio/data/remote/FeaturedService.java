@@ -18,6 +18,7 @@ import com.google.firebase.functions.FirebaseFunctionsException;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -100,6 +101,54 @@ public final class FeaturedService {
 
     public static Task<Void> withdraw() {
         return call("withdrawFeaturedPhoto", Collections.emptyMap());
+    }
+
+    private static DocumentReference interactions(DocumentSnapshot post) {
+        return post.getReference().collection("publications").document(post.getString("imageName"));
+    }
+
+    public static Task<String> ownReaction(DocumentSnapshot post, String uid) {
+        return interactions(post).collection("likes").document(uid).get(Source.SERVER)
+                .onSuccessTask(snapshot -> {
+                    String reaction = snapshot.getString("reaction");
+                    return Tasks.forResult(snapshot.exists() ? (reaction == null ? "LOVE" : reaction) : null);
+                });
+    }
+
+    private static Map<String, Object> interactionInput(DocumentSnapshot post) {
+        Map<String, Object> input = new HashMap<>();
+        input.put("targetUid", post.getId());
+        input.put("publication", post.getString("imageName"));
+        return input;
+    }
+
+    public static Task<Void> setReaction(DocumentSnapshot post, String reaction) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("reaction", reaction);
+        return call("setFeaturedLike", input);
+    }
+
+    public static Task<Map<String, Object>> reactions(DocumentSnapshot post, int page) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("page", page);
+        return FirebaseFunctions.getInstance("us-central1").getHttpsCallable("getFeaturedReactions")
+                .call(input).onSuccessTask(result -> {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> payload = (Map<String, Object>) result.getData();
+                    return Tasks.forResult(payload);
+                });
+    }
+
+    public static Query comments(DocumentSnapshot post) {
+        return interactions(post).collection("comments")
+                .orderBy("createdAt", Query.Direction.DESCENDING).limit(50);
+    }
+
+    public static Task<Void> addComment(DocumentSnapshot post, String commentId, String text) {
+        Map<String, Object> input = interactionInput(post);
+        input.put("commentId", commentId);
+        input.put("text", text);
+        return call("addFeaturedComment", input);
     }
 
     public static String message(Exception error) {

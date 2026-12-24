@@ -273,3 +273,26 @@ test("Featured invitations require owner or admin and expired images cannot be l
   });
   await assertFails(viewer.storage().ref(featuredImage).getDownloadURL());
 });
+
+test("Active featured comments and own likes are readable by members", async () => {
+  const owner = testEnv.authenticatedContext("memberA");
+  const viewer = testEnv.authenticatedContext("memberB");
+  const post = "featured_photos/memberA";
+  const path = post + "/publications/featured.jpg";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc(post).set({imageName: "featured.jpg", publishedAt: new Date()});
+    await db.doc(path + "/likes/memberB").set({createdAt: new Date()});
+    await db.doc(path + "/comments/comment").set({text: "Đẹp quá!", createdAt: new Date()});
+  });
+  await assertSucceeds(viewer.firestore().doc(path + "/likes/memberB").get());
+  await assertSucceeds(owner.firestore().collection(path + "/comments").get());
+  await assertSucceeds(viewer.firestore().collection(path + "/comments").get());
+  await assertFails(owner.firestore().doc(path + "/likes/memberB").get());
+  await assertFails(viewer.firestore().doc(path + "/comments/comment").update({text: "Khác"}));
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc(post).update({publishedAt: new Date(Date.now() - 86460000)});
+  });
+  await assertFails(testEnv.authenticatedContext("memberB").firestore()
+      .collection(path + "/comments").get({source: "server"}));
+});
